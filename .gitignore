@@ -1,6 +1,6 @@
+.dart_tool/
+.idea/
+.env
 
 # FVM Version Cache
 .fvm/
-
-.idea/
-.env
