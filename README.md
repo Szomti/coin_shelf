@@ -1,0 +1,101 @@
+# Coin Shelf
+
+Projekt zaliczeniowy z przedmiotu **Programowanie w Internecie**.
+
+Monorepo (Dart workspace):
+
+| Katalog    | Opis                                                         |
+|------------|--------------------------------------------------------------|
+| `app/`     | Frontend – Flutter (web)                                     |
+| `backend/` | Backend – serwer REST w Dart (`shelf`, `shelf_router`)       |
+| `shared/`  | Wspólny kod (modele, DTO, walidacja) używany przez app i backend |
+
+Infrastruktura: PostgreSQL + pgAdmin uruchamiane przez `docker-compose.yml` (konfiguracja w `.env`).
+
+**Język:** interfejs aplikacji jest po angielsku, podobnie jak kod, komentarze i komunikaty skryptów. Dane katalogu z Numista API (tytuły, opisy monet) też są po angielsku. Po polsku jest tylko ta dokumentacja (README).
+
+## Uruchomienie
+
+Skopiuj `.env.example` do `.env` i uzupełnij wartości (w tym `NUMISTA_API_KEY` – darmowy klucz z https://en.numista.com/api/).
+
+```bash
+docker compose up -d
+```
+
+Import katalogu polskich monet z lat 1995–dziś (~1000 typów: obiegowe, okolicznościowe, kolekcjonerskie) z Numista API (tworzy tabelę `coins` przez migracje i robi upsert; odpowiedzi API są cache'owane w `backend/.cache/numista/`, więc ponowne uruchomienie nie zużywa limitu zapytań):
+
+```bash
+cd backend && fvm dart run bin/import_coins.dart --limit 5   # szybki test
+cd backend && fvm dart run bin/import_coins.dart             # pełny import
+```
+
+```bash
+cd backend && fvm dart run bin/server.dart
+```
+
+```bash
+cd app && fvm flutter run -d chrome
+```
+
+---
+
+## Punktacja – status realizacji
+
+Legenda: ✅ spełnione · 🟡 częściowo · ❌ brak
+
+Kolumna **Gdzie / jak** wskazuje pliki, endpointy lub ekrany, które realizują dany punkt – tak, żeby dało się go szybko zweryfikować.
+
+**Podsumowanie:** 0 / 100 pkt spełnionych (stan na 2026-11-19)
+
+### Frontend (30 pkt)
+
+| #   | Kryterium                                                        | Pkt | Status | Gdzie / jak |
+|-----|------------------------------------------------------------------|----:|:------:|-------------|
+| F1.1 | Intuicyjny UI – czytelny układ strony                           | 2 | ❌ | |
+| F1.2 | Intuicyjny UI – spójna kolorystyka i design                     | 2 | ❌ | |
+| F1.3 | Intuicyjny UI – łatwa nawigacja                                 | 2 | ❌ | |
+| F2.1 | Responsywność – urządzenia mobilne                              | 3 | ❌ | |
+| F2.2 | Responsywność – tablety i desktopy                              | 3 | ❌ | |
+| F3.1 | Interakcje – obsługa formularzy                                 | 2 | ❌ | |
+| F3.2 | Interakcje – dynamiczne aktualizacje treści bez przeładowania   | 2 | ❌ | |
+| F3.3 | Interakcje – informacje zwrotne (błędy, potwierdzenia)          | 2 | ❌ | |
+| F4.1 | Dane z backendu – poprawne wyświetlanie danych z serwera        | 3 | ❌ | |
+| F4.2 | Dane z backendu – aktualizacja widoku po zmianach danych        | 3 | ❌ | |
+| F5.1 | Walidacja – sprawdzanie poprawności formatu danych              | 3 | ❌ | |
+| F5.2 | Walidacja – wyświetlanie komunikatów o błędach walidacji        | 3 | ❌ | |
+
+### Backend (30 pkt)
+
+| #   | Kryterium                                                        | Pkt | Status | Gdzie / jak |
+|-----|------------------------------------------------------------------|----:|:------:|-------------|
+| B1.1 | Logika biznesowa – poprawna realizacja głównych funkcjonalności | 3 | ❌ | |
+| B1.2 | Logika biznesowa – obsługa przypadków brzegowych                | 3 | ❌ | |
+| B2.1 | Zapytania – obsługa GET, POST, PUT, DELETE                      | 3 | ❌ | |
+| B2.2 | Zapytania – odpowiednie kody HTTP                               | 3 | ❌ | |
+| B3.1 | Baza danych – poprawne zapytania                                | 3 | 🟡 | Schemat + migracje: `backend/db/migrations/`, `backend/lib/src/db/database.dart` (`migrate`); upsert w `CoinRepository`. Brak jeszcze zapytań dla endpointów CRUD |
+| B3.2 | Baza danych – efektywne zarządzanie połączeniami (np. pula)     | 3 | ❌ | |
+| B4.1 | Bezpieczeństwo – uwierzytelnianie i autoryzacja                 | 3 | ❌ | |
+| B4.2 | Bezpieczeństwo – ochrona przed SQL Injection, XSS itp.          | 3 | 🟡 | Zapytania parametryzowane (`Sql.named`) w `backend/lib/src/coins/coin_repository.dart`; brak jeszcze endpointów i sanityzacji wejścia od użytkownika |
+| B5.1 | Wydajność – efektywne przetwarzanie zapytań                     | 3 | ❌ | |
+| B5.2 | Wydajność – implementacja cachowania                            | 3 | ❌ | |
+
+### Dodatkowe kryteria (40 pkt)
+
+| #   | Kryterium                                                        | Pkt | Status | Gdzie / jak |
+|-----|------------------------------------------------------------------|----:|:------:|-------------|
+| D1.1 | Innowacyjność – oryginalne podejście do tematu                  | 5 | ❌ | |
+| D1.2 | Innowacyjność – nowoczesne technologie lub metody               | 5 | ❌ | |
+| D2.1 | Kompletność – realizacja wszystkich zaplanowanych funkcjonalności | 5 | ❌ | |
+| D2.2 | Kompletność – spójność całego rozwiązania                       | 5 | ❌ | |
+| D3.1 | Jakość kodu – czytelność i przejrzystość                        | 4 | ❌ | |
+| D3.2 | Jakość kodu – komentarze i dokumentacja                         | 3 | ❌ | |
+| D3.3 | Jakość kodu – brak powtórzeń (DRY)                              | 3 | 🟡 | Model `Coin` (JSON) we wspólnym `shared/lib/src/models/coin.dart`, używany przez backend; frontend jeszcze go nie używa |
+| D4   | Zgodność z najlepszymi praktykami programistycznymi             | 10 | ❌ | |
+
+### Zaplanowane funkcjonalności
+
+Lista funkcjonalności, względem której oceniana jest kompletność (D2.1). Uzupełniać przy planowaniu, odhaczać po realizacji.
+
+- [x] Import katalogu polskich monet z Numista API do bazy (`backend/bin/import_coins.dart`) – z typem monety (`CoinType`: obiegowa / okolicznościowa / kolekcjonerska), serią, miniaturami i autorstwem zdjęć
+- [ ] Przeglądanie katalogu z filtrowaniem i paginacją (`GET /coins`)
+- [ ] _(do uzupełnienia)_

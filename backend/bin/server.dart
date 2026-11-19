@@ -1,5 +1,8 @@
 import 'dart:io';
 
+import 'package:backend/src/config/env.dart';
+import 'package:backend/src/db/database.dart';
+import 'package:postgres/postgres.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart';
 import 'package:shelf_router/shelf_router.dart';
@@ -18,7 +21,27 @@ Response _echoHandler(Request request) {
   return Response.ok('$message\n');
 }
 
+Future<void> _migrateOnStart() async {
+  final env = loadEnv();
+  final connection = await Connection.open(
+    endpointFromEnv(env),
+    settings: localConnectionSettings,
+  );
+
+  final migrationsDir = Directory.fromUri(
+    Platform.script.resolve('../db/migrations/'),
+  );
+  final applied = await migrate(connection, migrationsDir);
+
+  if (applied.isEmpty) return print('Nothing to migrate');
+  print('Migrated (${applied.length}):');
+  for (final migration in applied) {
+    print('\n$migration');
+  }
+}
+
 void main(List<String> args) async {
+  await _migrateOnStart();
   // Use any available host or container IP (usually `0.0.0.0`).
   final ip = InternetAddress.anyIPv4;
 
