@@ -45,7 +45,7 @@ Legenda: ✅ spełnione · 🟡 częściowo · ❌ brak
 
 Kolumna **Gdzie / jak** wskazuje pliki, endpointy lub ekrany, które realizują dany punkt – tak, żeby dało się go szybko zweryfikować.
 
-**Podsumowanie:** 3 / 100 pkt spełnionych (stan na 2026-11-22)
+**Podsumowanie:** 6 / 100 pkt spełnionych (stan na 2026-11-22)
 
 ### Frontend (30 pkt)
 
@@ -77,7 +77,7 @@ Kolumna **Gdzie / jak** wskazuje pliki, endpointy lub ekrany, które realizują 
 | B4.1 | Bezpieczeństwo – uwierzytelnianie i autoryzacja                 | 3 | ❌ | |
 | B4.2 | Bezpieczeństwo – ochrona przed SQL Injection, XSS itp.          | 3 | 🟡 | `Sql.named` + whitelista kolumn sortowania i escapowanie `ILIKE` w `PostgresCoinRepository`; walidacja `CoinQuery` w `shared`; nagłówki bezpieczeństwa, CORS, limit body 64 KB w `core/http/middleware.dart`. Brak jeszcze auth/zapisu danych użytkownika |
 | B5.1 | Wydajność – efektywne przetwarzanie zapytań                     | 3 | 🟡 | Filtrowanie, sortowanie, paginacja i total (`COUNT(*) OVER()`) w jednym zapytaniu SQL; indeksy trigramowe w `004_search_indexes.sql`. Sprawdzone na żywej bazie; brak jeszcze agregatów kolekcji/serii |
-| B5.2 | Wydajność – implementacja cachowania                            | 3 | ❌ | |
+| B5.2 | Wydajność – implementacja cachowania                            | 3 | ✅ | `TtlCache` (TTL + LRU) w `backend/lib/src/core/cache/ttl_cache.dart`; używany w `CoinService` (lista 5 min, szczegóły 5 min, `/coins/filters` 10 min); `Cache-Control` + `ETag` + 304 w `publicCache` (`core/http/middleware.dart`); testy `backend/test/cache_test.dart`; 304 sprawdzone na żywym serwerze |
 
 ### Dodatkowe kryteria (40 pkt)
 

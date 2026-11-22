@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:shared/shared.dart';
 import 'package:shelf/shelf.dart';
 
@@ -79,4 +82,31 @@ Middleware bodySizeLimit(int maxBytes) =>
         return chunk;
       });
       return inner(request.change(body: limited));
+    };
+
+/// Makes successful `GET` responses cacheable by browsers and proxies.
+///
+/// Adds `Cache-Control: public, max-age=[maxAgeSeconds]` and an `ETag` (hash
+/// of the body). When the request's `If-None-Match` matches, answers 304
+/// without a body. Errors and non-GET requests are passed through untouched.
+Middleware publicCache({int maxAgeSeconds = 300}) =>
+    (inner) => (request) async {
+      final response = await inner(request);
+      if (request.method != 'GET' || response.statusCode != 200) {
+        return response;
+      }
+      final body = await response.readAsString();
+      final etag =
+          '"${sha256.convert(utf8.encode(body)).toString().substring(0, 32)}"';
+      final headers = {
+        'cache-control': 'public, max-age=$maxAgeSeconds',
+        'etag': etag,
+      };
+      final candidates = (request.headers['if-none-match'] ?? '')
+          .split(',')
+          .map((t) => t.trim().replaceFirst('W/', ''));
+      if (candidates.contains(etag) || candidates.contains('*')) {
+        return Response(304, headers: headers);
+      }
+      return response.change(body: body, headers: headers);
     };

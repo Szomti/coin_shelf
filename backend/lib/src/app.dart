@@ -27,10 +27,18 @@ class AppDependencies {
 /// `cors` and `securityHeaders` wrap `errorHandler`, so error responses carry
 /// those headers too (the browser app must be able to read error messages).
 Handler buildHandler(AppDependencies deps, {void Function(String)? log}) {
-  final router = Router(
-    notFoundHandler: (request) =>
-        jsonResponse(const ApiError('Route not found').toJson(), status: 404),
-  )..mount('/coins', CoinController(deps.coinService).router.call);
+  final router =
+      Router(
+        notFoundHandler: (request) => jsonResponse(
+          const ApiError('Route not found').toJson(),
+          status: 404,
+        ),
+      )..mount(
+        '/coins',
+        const Pipeline()
+            .addMiddleware(publicCache())
+            .addHandler(CoinController(deps.coinService).router.call),
+      );
 
   return const Pipeline()
       .addMiddleware(logRequests(logger: log == null ? null : (m, _) => log(m)))
