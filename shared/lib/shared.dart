@@ -3,6 +3,7 @@
 library;
 
 export 'src/models/api_error.dart';
+export 'src/models/auth.dart';
 export 'src/models/catalog_coin.dart';
 export 'src/models/catalog_filters.dart';
 export 'src/models/coin.dart';
@@ -10,3 +11,4 @@ export 'src/models/coin_detail.dart';
 export 'src/models/coin_query.dart';
 export 'src/models/coin_type.dart';
 export 'src/models/page.dart';
+export 'src/validation/validators.dart';

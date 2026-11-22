@@ -1,52 +1,10 @@
 import 'package:backend/src/app.dart';
 import 'package:backend/src/core/cache/ttl_cache.dart';
-import 'package:backend/src/features/coins/coin_repository.dart';
 import 'package:backend/src/features/coins/coin_service.dart';
-import 'package:shared/shared.dart';
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
 
-class CountingRepository implements CoinRepository {
-  int searches = 0;
-  int filterCalls = 0;
-  int finds = 0;
-
-  @override
-  Future<Page<CatalogCoin>> search(CoinQuery query) async {
-    searches++;
-    return Page(
-      items: const [],
-      page: query.page,
-      pageSize: query.pageSize,
-      totalItems: 0,
-    );
-  }
-
-  @override
-  Future<CatalogFilters> filters() async {
-    filterCalls++;
-    return const CatalogFilters(
-      types: [],
-      series: [],
-      compositions: [],
-      faceValues: [],
-    );
-  }
-
-  @override
-  Future<Coin?> findById(int id) async {
-    finds++;
-    return id == 1
-        ? const Coin(
-            id: 1,
-            title: 'x',
-            faceValue: 1,
-            coinType: CoinType.standard,
-            minYear: 2000,
-          )
-        : null;
-  }
-}
+import 'fakes.dart';
 
 void main() {
   group('TtlCache', () {
@@ -124,7 +82,7 @@ void main() {
     late Handler handler;
     setUp(() {
       handler = buildHandler(
-        AppDependencies(coinService: CoinService(CountingRepository())),
+        testDeps(CoinService(CountingRepository())),
         log: (_) {},
       );
     });

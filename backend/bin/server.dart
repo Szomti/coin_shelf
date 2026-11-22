@@ -3,12 +3,18 @@ import 'dart:io';
 import 'package:backend/src/app.dart';
 import 'package:backend/src/core/config/env.dart';
 import 'package:backend/src/core/db/database.dart';
+import 'package:backend/src/features/auth/auth_service.dart';
+import 'package:backend/src/features/auth/login_limiter.dart';
+import 'package:backend/src/features/auth/password_hasher.dart';
+import 'package:backend/src/features/auth/token_service.dart';
+import 'package:backend/src/features/auth/user_repository.dart';
 import 'package:backend/src/features/coins/coin_repository.dart';
 import 'package:backend/src/features/coins/coin_service.dart';
 import 'package:shelf/shelf_io.dart';
 
 void main(List<String> args) async {
   final env = loadEnv();
+  final tokens = TokenService(requireEnv(env, 'JWT_SECRET'));
 
   // One pool for the whole process (connections are reused between requests).
   final pool = createPool(env);
@@ -26,6 +32,13 @@ void main(List<String> args) async {
   final handler = buildHandler(
     AppDependencies(
       coinService: CoinService(PostgresCoinRepository(pool)),
+      authService: AuthService(
+        PostgresUserRepository(pool),
+        const PasswordHasher(),
+        tokens,
+        LoginLimiter(),
+      ),
+      tokenService: tokens,
       corsOrigin: switch (env['CORS_ORIGIN']) {
         null || '' => null,
         final origin => origin,

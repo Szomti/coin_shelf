@@ -4,6 +4,10 @@ import 'package:shelf_router/shelf_router.dart';
 
 import 'core/http/json.dart';
 import 'core/http/middleware.dart';
+import 'features/auth/auth_controller.dart';
+import 'features/auth/auth_middleware.dart';
+import 'features/auth/auth_service.dart';
+import 'features/auth/token_service.dart';
 import 'features/coins/coin_controller.dart';
 import 'features/coins/coin_service.dart';
 
@@ -13,10 +17,21 @@ const maxBodyBytes = 64 * 1024;
 /// Everything the HTTP layer needs, injected so tests can use fakes.
 class AppDependencies {
   /// Creates the dependency set.
-  const AppDependencies({required this.coinService, this.corsOrigin});
+  const AppDependencies({
+    required this.coinService,
+    required this.authService,
+    required this.tokenService,
+    this.corsOrigin,
+  });
 
   /// Catalogue logic.
   final CoinService coinService;
+
+  /// Registration and login logic.
+  final AuthService authService;
+
+  /// Verifies the bearer tokens of incoming requests.
+  final TokenService tokenService;
 
   /// The single origin allowed by CORS (`CORS_ORIGIN`); `null` disables CORS.
   final String? corsOrigin;
@@ -29,16 +44,18 @@ class AppDependencies {
 Handler buildHandler(AppDependencies deps, {void Function(String)? log}) {
   final router =
       Router(
-        notFoundHandler: (request) => jsonResponse(
-          const ApiError('Route not found').toJson(),
-          status: 404,
-        ),
-      )..mount(
-        '/coins',
-        const Pipeline()
-            .addMiddleware(publicCache())
-            .addHandler(CoinController(deps.coinService).router.call),
-      );
+          notFoundHandler: (request) => jsonResponse(
+            const ApiError('Route not found').toJson(),
+            status: 404,
+          ),
+        )
+        ..mount('/auth', AuthController(deps.authService).router.call)
+        ..mount(
+          '/coins',
+          const Pipeline()
+              .addMiddleware(publicCache())
+              .addHandler(CoinController(deps.coinService).router.call),
+        );
 
   return const Pipeline()
       .addMiddleware(logRequests(logger: log == null ? null : (m, _) => log(m)))
@@ -46,5 +63,6 @@ Handler buildHandler(AppDependencies deps, {void Function(String)? log}) {
       .addMiddleware(securityHeaders())
       .addMiddleware(errorHandler(log: log))
       .addMiddleware(bodySizeLimit(maxBodyBytes))
+      .addMiddleware(authMiddleware(deps.tokenService))
       .addHandler(router.call);
 }

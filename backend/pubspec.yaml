@@ -19,6 +19,8 @@ dependencies:
   dotenv: ^4.2.0
   shared:
     path: ../shared
+  bcrypt: ^1.2.0
+  dart_jsonwebtoken: ^3.4.1
 
 dev_dependencies:
   lints: ^6.1.0

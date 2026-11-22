@@ -7,6 +7,8 @@ import 'package:shared/shared.dart';
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
 
+import 'fakes.dart';
+
 /// In-memory repository: remembers the last query and serves fixed data.
 class FakeCoinRepository implements CoinRepository {
   CoinQuery? lastQuery;
@@ -50,10 +52,7 @@ void main() {
   setUp(() {
     repository = FakeCoinRepository();
     handler = buildHandler(
-      AppDependencies(
-        coinService: CoinService(repository),
-        corsOrigin: 'http://localhost:5000',
-      ),
+      testDeps(CoinService(repository), corsOrigin: 'http://localhost:5000'),
       log: (_) {},
     );
   });
