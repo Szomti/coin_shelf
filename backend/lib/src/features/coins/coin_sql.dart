@@ -67,7 +67,7 @@ const sortColumns = {
 /// Escapes the LIKE wildcards (percent, underscore) and the backslash
 /// escape character, so user text is matched literally by ILIKE.
 String escapeLike(String text) =>
-    text.replaceAllMapped(RegExp(r'[\%_]'), (m) => '\${m[0]}');
+    text.replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}');
 
 /// Maps a row selected with [catalogColumns] (plus optional `owned_quantity`).
 CatalogCoin catalogCoinFromMap(Map<String, Object?> m) => CatalogCoin(

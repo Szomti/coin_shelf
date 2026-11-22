@@ -95,6 +95,12 @@ void main() {
       final parsed = CoinQuery.fromQueryParameters(
         original.toQueryParameters(),
       );
+      expect(parsed.q, 'x');
+      expect(parsed.type, CoinType.standard);
+      expect(parsed.minYear, 1990);
+      expect(parsed.sort, CoinSortField.year);
+      expect(parsed.order, SortOrder.desc);
+      expect(parsed.page, 2);
       expect(parsed.toQueryParameters(), original.toQueryParameters());
     });
   });

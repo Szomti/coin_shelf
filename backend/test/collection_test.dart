@@ -291,10 +291,13 @@ void main() {
       expect(bad.statusCode, 400);
     });
 
-    test('GET stats returns 200', () async {
-      final r = await send('GET', '/me/collection/stats', token: tokenA);
-      expect(r.statusCode, 200);
-      expect(await json(r), containsPair('uniqueCoins', 0));
+    test('GET stats is scoped to the signed-in user', () async {
+      await send('POST', '/me/collection/items', token: tokenA, body: valid);
+      final mine = await send('GET', '/me/collection/stats', token: tokenA);
+      expect(mine.statusCode, 200);
+      expect(await json(mine), containsPair('uniqueCoins', 1));
+      final other = await send('GET', '/me/collection/stats', token: tokenB);
+      expect(await json(other), containsPair('uniqueCoins', 0));
     });
   });
 

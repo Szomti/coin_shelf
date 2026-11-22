@@ -22,6 +22,19 @@ void main() {
 
       final parsed = Coin.fromJson(coin.toJson());
 
+      // Field by field, so a field dropped by both toJson and fromJson is caught.
+      expect(parsed.id, 1);
+      expect(parsed.numistaId, 123);
+      expect(parsed.title, coin.title);
+      expect(parsed.coinType, CoinType.circulatingCommemorative);
+      expect(parsed.series, 'Polish Kings and Princes');
+      expect(parsed.minYear, 2000);
+      expect(parsed.maxYear, 2000);
+      expect(parsed.composition, 'Nordic gold');
+      expect(parsed.weightGrams, 8.15);
+      expect(parsed.diameterMm, 27);
+      expect(parsed.obverseThumbnailUrl, 'https://example.com/o-180.jpg');
+      expect(parsed.imageCredit, 'Narodowy Bank Polski');
       expect(parsed.toJson(), coin.toJson());
     });
 

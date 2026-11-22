@@ -1,5 +1,6 @@
 import 'package:backend/src/app.dart';
 import 'package:backend/src/core/cache/ttl_cache.dart';
+import 'package:backend/src/core/http/api_exception.dart';
 import 'package:backend/src/features/coins/coin_service.dart';
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
@@ -72,7 +73,7 @@ void main() {
       await service.detail(1);
       expect(repo.finds, 1);
       for (var i = 0; i < 2; i++) {
-        await expectLater(service.detail(2), throwsA(anything));
+        await expectLater(service.detail(2), throwsA(isA<NotFoundException>()));
       }
       expect(repo.finds, 3);
     });

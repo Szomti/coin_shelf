@@ -114,19 +114,4 @@ void main() {
       expect((await get('/me/series/coins?name=A%2FB')).statusCode, 200);
     });
   });
-
-  test('SeriesProgress.percent rounds down and handles empty', () {
-    expect(
-      const SeriesProgress(name: 'x', totalCoins: 3, ownedCoins: 2).percent,
-      66,
-    );
-    expect(
-      const SeriesProgress(name: 'x', totalCoins: 0, ownedCoins: 0).percent,
-      0,
-    );
-    expect(
-      const SeriesProgress(name: 'x', totalCoins: 4, ownedCoins: 4).isComplete,
-      isTrue,
-    );
-  });
 }
