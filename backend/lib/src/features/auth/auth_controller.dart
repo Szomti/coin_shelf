@@ -10,7 +10,7 @@ import 'auth_service.dart';
 
 /// HTTP routes of authentication, mounted under `/auth`.
 class AuthController {
-  /// Creates the controller on top of [_service].
+  /// Creates the controller on top of the given service.
   AuthController(this._service);
 
   final AuthService _service;

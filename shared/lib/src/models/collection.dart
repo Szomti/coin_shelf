@@ -1,7 +1,9 @@
 import 'catalog_coin.dart';
 
 /// One entry ("batch") of a user's collection: a purchase or a find of
-/// [quantity] pieces of one coin. The same coin may have several entries.
+/// [quantity] pieces of one coin.
+///
+/// The same coin may have several entries.
 class CollectionItem {
   /// Creates an item.
   const CollectionItem({

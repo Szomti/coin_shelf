@@ -10,7 +10,7 @@ import 'collection_service.dart';
 /// HTTP routes of the user's collection, mounted under `/me/collection`
 /// (the caller wraps them in `requireAuth`).
 class CollectionController {
-  /// Creates the controller on top of [_service].
+  /// Creates the controller on top of the given service.
   CollectionController(this._service);
 
   final CollectionService _service;

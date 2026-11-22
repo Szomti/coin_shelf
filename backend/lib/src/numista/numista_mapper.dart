@@ -1,7 +1,9 @@
 import 'package:shared/shared.dart';
 
-/// Numista `object_type.id` → [CoinType]. Ids are stable across languages,
-/// unlike the names (`Non-circulating coins`...).
+/// Numista `object_type.id` → [CoinType].
+///
+/// Ids are stable across languages, unlike the names (`Non-circulating
+/// coins`...).
 const _coinTypesByNumistaId = {
   1: CoinType.standard,
   2: CoinType.circulatingCommemorative,

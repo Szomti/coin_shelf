@@ -5,7 +5,7 @@ import 'series_repository.dart';
 
 /// Business rules of series progress.
 class SeriesService {
-  /// Creates the service on top of [_repository].
+  /// Creates the service on top of the given repository.
   SeriesService(this._repository);
 
   final SeriesRepository _repository;

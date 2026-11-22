@@ -10,8 +10,10 @@ import 'coin_repository.dart';
 /// The catalogue is read-only at runtime (only the import script changes it),
 /// so results are cached for a few minutes instead of being invalidated.
 class CoinService {
-  /// Creates the service on top of [_repository]. Cache sizes and lifetimes
-  /// can be overridden (tests pass a fake clock through the caches).
+  /// Creates the service on top of the given repository.
+  ///
+  /// Cache sizes and lifetimes can be overridden (tests pass a fake clock
+  /// through the caches).
   CoinService(
     this._repository, {
     CollectionRepository? collection,

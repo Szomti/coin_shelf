@@ -15,9 +15,11 @@ include: package:lints/recommended.yaml
 
 # Uncomment the following section to specify additional rules.
 
-# linter:
-#   rules:
-#     - camel_case_types
+linter:
+  rules:
+    - public_member_api_docs
+    - comment_references
+    - unintended_html_in_doc_comment
 
 # analyzer:
 #   exclude:
@@ -28,3 +30,4 @@ include: package:lints/recommended.yaml
 
 # For additional information about configuring this file, see
 # https://dart.dev/tools/analysis
+

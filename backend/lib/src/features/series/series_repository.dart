@@ -3,7 +3,9 @@ import 'package:shared/shared.dart';
 
 import '../coins/coin_sql.dart';
 
-/// Reads series progress. Contains SQL only, no business rules.
+/// Reads series progress.
+///
+/// Contains SQL only, no business rules.
 abstract class SeriesRepository {
   /// Returns the progress of every series (see [scope]), optionally filtered
   /// by the text [q], ordered by [sort].
@@ -30,7 +32,7 @@ abstract class SeriesRepository {
 
 /// PostgreSQL implementation of [SeriesRepository].
 class PostgresSeriesRepository implements SeriesRepository {
-  /// Creates a repository working on [_session].
+  /// Creates a repository working on the given database session.
   PostgresSeriesRepository(this._session);
 
   final Session _session;

@@ -27,8 +27,10 @@ abstract class UserRepository {
   /// Finds a user by id.
   Future<User?> findById(int id);
 
-  /// Creates a user. Throws [DuplicateEmailException] if the email is taken
-  /// (also when two requests race: the unique index decides).
+  /// Creates a user.
+  ///
+  /// Throws [DuplicateEmailException] if the email is taken (also when two
+  /// requests race: the unique index decides).
   Future<User> create({
     required String email,
     required String passwordHash,
@@ -38,7 +40,7 @@ abstract class UserRepository {
 
 /// PostgreSQL implementation of [UserRepository].
 class PostgresUserRepository implements UserRepository {
-  /// Creates a repository working on [_session].
+  /// Creates a repository working on the given database session.
   PostgresUserRepository(this._session);
 
   final Session _session;

@@ -8,7 +8,7 @@ import 'coin_service.dart';
 
 /// HTTP routes of the public catalogue, mounted under `/coins`.
 class CoinController {
-  /// Creates the controller on top of [_service].
+  /// Creates the controller on top of the given service.
   CoinController(this._service);
 
   final CoinService _service;

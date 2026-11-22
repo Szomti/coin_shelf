@@ -19,11 +19,12 @@ abstract class CoinRepository {
   Future<Coin?> findById(int id);
 }
 
-/// PostgreSQL implementation of [CoinRepository]. All queries are
-/// parameterized; only whitelisted column names are interpolated.
+/// PostgreSQL implementation of [CoinRepository].
+///
+/// All queries are parameterized; only whitelisted column names are
+/// interpolated.
 class PostgresCoinRepository implements CoinRepository {
-  /// Creates a repository working on [session] (a connection, pool or
-  /// transaction).
+  /// Creates a repository working on a connection, pool or transaction.
   PostgresCoinRepository(this._session);
 
   final Session _session;

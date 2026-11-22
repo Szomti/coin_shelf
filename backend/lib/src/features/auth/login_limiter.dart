@@ -19,8 +19,9 @@ class LoginLimiter {
   final DateTime Function() _now;
   final _attempts = <String, List<DateTime>>{};
 
-  /// Records an attempt for [key]. Returns `false` (and records nothing) when
-  /// the limit is already used up.
+  /// Records an attempt for [key].
+  ///
+  /// Returns `false` (and records nothing) when the limit is already used up.
   bool tryAcquire(String key) {
     final now = _now();
     _prune(now);

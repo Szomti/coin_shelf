@@ -2,7 +2,9 @@ import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
 
 /// Issues and verifies JWT access tokens (HS256, claim `sub` = user id).
 class TokenService {
-  /// Creates a service signing with [secret]. [now] is injectable for tests.
+  /// Creates a service that signs tokens with the given secret.
+  ///
+  /// [now] is injectable for tests.
   TokenService(
     this._secret, {
     this.lifetime = const Duration(days: 7),

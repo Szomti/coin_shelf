@@ -28,7 +28,7 @@ class NumistaException implements Exception {
 /// an import does not use up the (limited) monthly request quota and can be
 /// resumed after hitting it.
 class NumistaClient {
-  /// Creates a client authenticated with [apiKey].
+  /// Creates a client authenticated with the given Numista API key.
   NumistaClient({
     required this._apiKey,
     http.Client? httpClient,

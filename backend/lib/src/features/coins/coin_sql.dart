@@ -1,8 +1,8 @@
 import 'package:postgres/postgres.dart';
 import 'package:shared/shared.dart';
 
-/// SQL fragments shared by the catalogue and the collection queries, so both
-/// filter and sort the same way.
+// SQL fragments shared by the catalogue and the collection queries, so both
+// filter and sort the same way.
 
 /// Columns of a [CatalogCoin] (unqualified, `FROM coins`).
 const catalogColumns = '''
@@ -11,9 +11,11 @@ const catalogColumns = '''
   obverse_thumbnail_url, reverse_thumbnail_url
 ''';
 
-/// Column or alias to sort by. These are the only dynamic SQL identifiers and
-/// come from a fixed whitelist, never from request text. The collection-only
-/// aliases exist in the collection query.
+/// Column or alias to sort by.
+///
+/// These are the only dynamic SQL identifiers and come from a fixed whitelist,
+/// never from request text. The collection-only aliases exist in the collection
+/// query.
 const sortColumns = {
   CoinSortField.title: 'title',
   CoinSortField.year: 'min_year',

@@ -8,7 +8,7 @@ import 'series_service.dart';
 /// HTTP routes of series progress, mounted under `/me/series` (the caller
 /// wraps them in `requireAuth`).
 class SeriesController {
-  /// Creates the controller on top of [_service].
+  /// Creates the controller on top of the given service.
   SeriesController(this._service);
 
   final SeriesService _service;

@@ -57,8 +57,10 @@ class CollectionService {
     await _items.delete(id);
   }
 
-  /// Loads the item and checks ownership. The item is fetched first, so a
-  /// missing item is 404 for everybody and a foreign one is 403.
+  /// Loads the item and checks ownership.
+  ///
+  /// The item is fetched first, so a missing item is 404 for everybody and a
+  /// foreign one is 403.
   Future<CollectionItem> _ownedItem(int userId, int id) async {
     final stored = await _items.findById(id);
     if (stored == null) {

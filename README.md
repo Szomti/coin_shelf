@@ -16,26 +16,66 @@ Infrastruktura: PostgreSQL + pgAdmin uruchamiane przez `docker-compose.yml` (kon
 
 ## Uruchomienie
 
-Skopiuj `.env.example` do `.env` i uzupełnij wartości (w tym `NUMISTA_API_KEY` – darmowy klucz z https://en.numista.com/api/).
+Wymagania: Docker, [FVM](https://fvm.app/) (wersja Fluttera z `.fvmrc`).
+
+1. Skopiuj `.env.example` do `.env` i uzupełnij wartości. Obowiązkowe: `JWT_SECRET` (serwer bez niego nie wystartuje, np. `openssl rand -hex 32`) oraz `NUMISTA_API_KEY` (darmowy klucz z https://en.numista.com/api/, tylko do importu).
+2. Zainstaluj zależności i uruchom bazę:
 
 ```bash
+fvm flutter pub get
 docker compose up -d
 ```
 
-Import katalogu polskich monet z lat 1995–dziś (~1000 typów: obiegowe, okolicznościowe, kolekcjonerskie) z Numista API (tworzy tabelę `coins` przez migracje i robi upsert; odpowiedzi API są cache'owane w `backend/.cache/numista/`, więc ponowne uruchomienie nie zużywa limitu zapytań):
+3. Import katalogu polskich monet z lat 1995–dziś (~1000 typów: obiegowe, okolicznościowe, kolekcjonerskie) z Numista API. Skrypt tworzy tabele przez migracje i robi upsert; odpowiedzi API są cache'owane w `backend/.cache/numista/`, więc ponowne uruchomienie nie zużywa limitu zapytań:
 
 ```bash
 cd backend && fvm dart run bin/import_coins.dart --limit 5   # szybki test
 cd backend && fvm dart run bin/import_coins.dart             # pełny import
 ```
 
+4. Serwer API (przy starcie sam wykonuje migracje, domyślnie port 8080, zmienna `PORT`):
+
 ```bash
 cd backend && fvm dart run bin/server.dart
 ```
 
+5. Aplikacja:
+
 ```bash
 cd app && fvm flutter run -d chrome
 ```
+
+### Testy i analiza
+
+```bash
+cd backend && fvm dart analyze && fvm dart test
+cd shared  && fvm dart analyze && fvm dart test
+```
+
+Testy backendu działają na fake'owych repozytoriach, więc nie potrzebują bazy. Lint `public_member_api_docs` wymusza komentarze `///` przy publicznym API.
+
+## API (backend)
+
+JSON w camelCase, błędy mają kształt `{"message": "...", "fieldErrors": {...}}`. Endpointy `/me/*` wymagają nagłówka `Authorization: Bearer <token>` (401 bez niego). Szczegóły kontraktu: [backend/CLAUDE.md](backend/CLAUDE.md).
+
+| Metoda i ścieżka | Opis | Kody |
+|---|---|---|
+| `POST /auth/register` | rejestracja, zwraca token i użytkownika | 201 · 400 · 409 |
+| `POST /auth/login` | logowanie (limit 5 prób/min na IP+email) | 200 · 400 · 401 · 429 |
+| `GET /auth/me` | zalogowany użytkownik | 200 · 401 |
+| `GET /coins` | katalog: `q`, `type`, `series`, `composition`, `faceValue`, `minYear`, `maxYear`, `sort`, `order`, `page`, `pageSize`; z tokenem także `ownedQuantity` | 200 · 400 |
+| `GET /coins/filters` | wartości do filtrów | 200 |
+| `GET /coins/{id}` | szczegóły monety (z tokenem także `myItems`) | 200 · 400 · 404 |
+| `GET /me/collection` | własne monety z sumami; dodatkowe sortowanie `acquiredOn`, `pricePaid`, `quantity` | 200 · 400 · 401 |
+| `GET /me/collection/stats` | liczba monet, sztuk, suma wydatków, ukończone serie | 200 · 401 |
+| `GET /me/collection/items?coinId=` | wpisy kolekcji | 200 · 400 · 401 |
+| `POST /me/collection/items` | dodanie wpisu | 201 (+`Location`) · 400 · 401 · 404 |
+| `PUT /me/collection/items/{id}` | zmiana wpisu | 200 · 400 · 401 · 403 · 404 |
+| `DELETE /me/collection/items/{id}` | usunięcie wpisu | 204 · 401 · 403 · 404 |
+| `GET /me/series` | postęp serii: `q`, `sort=progress\|name`, `scope=owned\|all` | 200 · 400 · 401 |
+| `GET /me/series/coins` | monety serii: `name`, `status=missing\|owned\|all`, `page`, `pageSize` | 200 · 400 · 401 · 404 |
+
+Publiczne odczyty katalogu są cache'owane (TTL w pamięci, `Cache-Control`, `ETag`/304), odpowiedzi `/me/*` i z tokenem mają `no-store`.
 
 ---
 
@@ -88,9 +128,9 @@ Kolumna **Gdzie / jak** wskazuje pliki, endpointy lub ekrany, które realizują 
 | D2.1 | Kompletność – realizacja wszystkich zaplanowanych funkcjonalności | 5 | ❌ | |
 | D2.2 | Kompletność – spójność całego rozwiązania                       | 5 | ❌ | |
 | D3.1 | Jakość kodu – czytelność i przejrzystość                        | 4 | ❌ | |
-| D3.2 | Jakość kodu – komentarze i dokumentacja                         | 3 | ❌ | |
+| D3.2 | Jakość kodu – komentarze i dokumentacja                         | 3 | 🟡 | Komentarze `///` przy całym publicznym API backendu i `shared/` – wymusza je lint `public_member_api_docs` (`analysis_options.yaml`, `dart analyze` czysty); README: uruchomienie, endpointy; `CLAUDE.md` z architekturą. Brakuje komentarzy w `app/` |
 | D3.3 | Jakość kodu – brak powtórzeń (DRY)                              | 3 | 🟡 | DTO (`Coin`, `CatalogCoin`, `CoinDetail`, `CoinQuery`, `Page`, `CatalogFilters`, `ApiError`) w `shared/lib/src/models/`, używane przez backend; frontend jeszcze ich nie używa |
-| D4   | Zgodność z najlepszymi praktykami programistycznymi             | 10 | ❌ | |
+| D4   | Zgodność z najlepszymi praktykami programistycznymi             | 10 | 🟡 | Warstwy Controller → Service → Repository z wstrzykiwaniem zależności, parametryzowane SQL, hasła bcrypt + JWT, sekrety w `.env` (w `.gitignore`), pula połączeń, migracje, `dart analyze` bez uwag, testy backendu i `shared`. Brakuje frontendu (MVVM, testy widgetów) |
 
 ### Zaplanowane funkcjonalności
 

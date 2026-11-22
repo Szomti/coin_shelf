@@ -40,8 +40,10 @@ class RegisterRequest {
     required this.displayName,
   });
 
-  /// Parses a request body. Missing or non-string fields become empty strings,
-  /// so validators report them as "required" instead of crashing.
+  /// Parses a request body.
+  ///
+  /// Missing or non-string fields become empty strings, so validators report
+  /// them as "required" instead of crashing.
   factory RegisterRequest.fromJson(Map<String, Object?> json) =>
       RegisterRequest(
         email: _text(json['email']),

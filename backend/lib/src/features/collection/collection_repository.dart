@@ -15,7 +15,9 @@ class StoredItem {
   final CollectionItem item;
 }
 
-/// Storage of collection entries. Contains SQL only, no business rules.
+/// Storage of collection entries.
+///
+/// Contains SQL only, no business rules.
 abstract class CollectionRepository {
   /// Returns the item with [id] and its owner, or `null`.
   Future<StoredItem?> findById(int id);
@@ -42,7 +44,7 @@ abstract class CollectionRepository {
 
 /// PostgreSQL implementation of [CollectionRepository].
 class PostgresCollectionRepository implements CollectionRepository {
-  /// Creates a repository working on [_session].
+  /// Creates a repository working on the given database session.
   PostgresCollectionRepository(this._session);
 
   final Session _session;

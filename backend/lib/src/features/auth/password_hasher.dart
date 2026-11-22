@@ -13,7 +13,9 @@ class PasswordHasher {
   String hash(String password) =>
       BCrypt.hashpw(password, BCrypt.gensalt(logRounds: cost));
 
-  /// Whether [password] matches [hash]. Malformed hashes never match.
+  /// Whether [password] matches [hash].
+  ///
+  /// Malformed hashes never match.
   bool verify(String password, String hash) {
     try {
       return BCrypt.checkpw(password, hash);

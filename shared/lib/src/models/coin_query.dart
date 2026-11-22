@@ -76,9 +76,11 @@ class CoinQuery {
     this.pageSize = defaultPageSize,
   });
 
-  /// Parses and validates query [params]. Collects every problem and throws
-  /// one [CoinQueryException]. [collection] allows the collection-only sort
-  /// fields (`acquiredOn`, `pricePaid`, `quantity`).
+  /// Parses and validates query [params].
+  ///
+  /// Collects every problem and throws one [CoinQueryException]. [collection]
+  /// allows the collection-only sort fields (`acquiredOn`, `pricePaid`,
+  /// `quantity`).
   factory CoinQuery.fromQueryParameters(
     Map<String, String> params, {
     bool collection = false,

@@ -4,9 +4,11 @@ import '../../core/http/api_exception.dart';
 import '../../core/http/request_context.dart';
 import 'token_service.dart';
 
-/// Reads `Authorization: Bearer <jwt>` and, when the token is valid, stores
-/// the user id in the request context. Requests without a (valid) token pass
-/// through anonymously; use [requireAuth] to reject them.
+/// Reads `Authorization: Bearer <jwt>` and, when the token is valid, stores the
+/// user id in the request context.
+///
+/// Requests without a (valid) token pass through anonymously; use [requireAuth]
+/// to reject them.
 ///
 /// Responses to authenticated requests get `Cache-Control: no-store`.
 Middleware authMiddleware(TokenService tokens) =>
