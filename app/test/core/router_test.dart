@@ -1,42 +1,9 @@
-import 'package:coin_shelf/src/app.dart';
 import 'package:coin_shelf/src/core/auth/session_controller.dart';
 import 'package:coin_shelf/src/core/router.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared/shared.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-Future<ProviderContainer> pumpApp(
-  WidgetTester tester, {
-  bool signedIn = false,
-  double width = 1000,
-}) async {
-  tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = Size(width, 800);
-  addTearDown(tester.view.reset);
-  SharedPreferences.setMockInitialValues({});
-  final prefs = await SharedPreferences.getInstance();
-  final container = ProviderContainer(
-    overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-  );
-  addTearDown(container.dispose);
-  if (signedIn) {
-    await container
-        .read(sessionProvider.notifier)
-        .signIn(
-          const AuthResponse(
-            token: 't',
-            user: User(id: 1, email: 'a@b.pl', displayName: 'Ada'),
-          ),
-        );
-  }
-  await tester.pumpWidget(
-    UncontrolledProviderScope(container: container, child: const App()),
-  );
-  await tester.pumpAndSettle();
-  return container;
-}
+import '../support/app_harness.dart';
 
 void main() {
   group('redirectFor', () {
@@ -98,14 +65,14 @@ void main() {
     testWidgets('guest starts on the catalog with a Sign in tab', (
       tester,
     ) async {
-      await pumpApp(tester);
+      await pumpApp(tester, catalogApi([]));
       expect(find.text('Catalog'), findsWidgets);
       expect(find.text('Sign in'), findsOneWidget);
       expect(find.text('Account'), findsNothing);
     });
 
     testWidgets('guest tapping My collection lands on sign in', (tester) async {
-      await pumpApp(tester);
+      await pumpApp(tester, catalogApi([]));
       await tester.tap(find.text('My collection'));
       await tester.pumpAndSettle();
       expect(find.text('Sign in'), findsWidgets);
@@ -113,7 +80,7 @@ void main() {
     });
 
     testWidgets('signed-in user can open My collection', (tester) async {
-      await pumpApp(tester, signedIn: true);
+      await pumpApp(tester, catalogApi([]), signedIn: true);
       expect(find.text('Account'), findsOneWidget);
       await tester.tap(find.text('My collection'));
       await tester.pumpAndSettle();
@@ -124,11 +91,17 @@ void main() {
     testWidgets('signing out while on a protected tab returns to login', (
       tester,
     ) async {
-      final container = await pumpApp(tester, signedIn: true);
-      await tester.tap(find.text('Series'));
+      final app = await pumpApp(tester, catalogApi([]), signedIn: true);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationRail),
+          matching: find.text('Series'),
+        ),
+      );
       await tester.pumpAndSettle();
+      expect(find.text('Series'), findsNWidgets(2));
 
-      await container.read(sessionProvider.notifier).signOut();
+      await app.container.read(sessionProvider.notifier).signOut();
       await tester.pumpAndSettle();
 
       expect(find.text('Sign in'), findsWidgets);
@@ -136,7 +109,7 @@ void main() {
     });
 
     testWidgets('uses the bottom bar on a narrow window', (tester) async {
-      await pumpApp(tester, width: 400);
+      await pumpApp(tester, catalogApi([]), width: 400);
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(find.byType(NavigationRail), findsNothing);
     });

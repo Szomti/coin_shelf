@@ -42,7 +42,7 @@ cd backend && fvm dart run bin/server.dart
 5. Aplikacja:
 
 ```bash
-cd app && fvm flutter run -d chrome
+cd app && fvm flutter run -d chrome --web-port 5000
 ```
 
 ### Testy i analiza
@@ -86,21 +86,21 @@ Legenda: ✅ spełnione · 🟡 częściowo · ❌ brak
 
 Kolumna **Gdzie / jak** wskazuje pliki, endpointy lub ekrany, które realizują dany punkt – tak, żeby dało się go szybko zweryfikować.
 
-**Podsumowanie:** 27 / 100 pkt spełnionych (stan na 2026-11-22)
+**Podsumowanie:** 32 / 100 pkt spełnionych (stan na 2026-11-22)
 
 ### Frontend (30 pkt)
 
 | #   | Kryterium                                                        | Pkt | Status | Gdzie / jak |
 |-----|------------------------------------------------------------------|----:|:------:|-------------|
-| F1.1 | Intuicyjny UI – czytelny układ strony                           | 2 | ❌ | Jest tylko szkielet (`AdaptiveScaffold`); ekrany z treścią to placeholdery (E2+) |
-| F1.2 | Intuicyjny UI – spójna kolorystyka i design                     | 2 | 🟡 | Motyw M3 jasny/ciemny z jednego seeda, tylko role `ColorScheme` (`app/lib/src/core/theme.dart`, `themeMode: system` w `app.dart`). Brakuje ekranów z treścią |
-| F1.3 | Intuicyjny UI – łatwa nawigacja                                 | 2 | 🟡 | Cztery zakładki Catalog / My collection / Series / Account (Sign in) z zachowaniem stanu (`StatefulShellRoute` w `core/router.dart`, `core/ui/app_shell.dart`), guard dla gości (redirect na `/login?from=`); testy `test/core/router_test.dart`. Brakuje treści ekranów |
-| F2.1 | Responsywność – urządzenia mobilne                              | 3 | 🟡 | Breakpointy M3 i tokeny (`core/ui/layout_tokens.dart`), `NavigationBar` poniżej 600dp (`core/ui/adaptive_scaffold.dart`); testy `test/core/ui/`. Brakuje responsywnych ekranów |
-| F2.2 | Responsywność – tablety i desktopy                              | 3 | 🟡 | `NavigationRail` od 600dp, rozwinięta od 1200dp (`AdaptiveScaffold`); testy przy 599/600/1199/1200dp. Brakuje paneli i siatek w ekranach (E2+) |
+| F1.1 | Intuicyjny UI – czytelny układ strony                           | 2 | 🟡 | Gotowe ekrany: Catalog (`features/catalog/ui/catalog_screen.dart`, `core/ui/coin_browser.dart`: wyszukiwarka, filtry, sortowanie, siatka, paginacja) i Coin detail (`features/coin_detail/`). Pozostałe ekrany to jeszcze placeholdery (E3+) |
+| F1.2 | Intuicyjny UI – spójna kolorystyka i design                     | 2 | 🟡 | Motyw M3 jasny/ciemny z jednego seeda, tylko role `ColorScheme` (`app/lib/src/core/theme.dart`, `themeMode: system` w `app.dart`). Brakuje ekranów formularzy i kolekcji |
+| F1.3 | Intuicyjny UI – łatwa nawigacja                                 | 2 | 🟡 | Cztery zakładki Catalog / My collection / Series / Account (Sign in) z zachowaniem stanu (`StatefulShellRoute` w `core/router.dart`, `core/ui/app_shell.dart`), guard dla gości (redirect na `/login?from=`); testy `test/core/router_test.dart`. Szczegół monety z przyciskiem Back i linkiem serii do katalogu (`/?series=…`), pełne URL-e (`usePathUrlStrategy`). Brakuje ekranów Sign in / Register / Account (E3) |
+| F2.1 | Responsywność – urządzenia mobilne                              | 3 | 🟡 | Breakpointy M3 i tokeny (`core/ui/layout_tokens.dart`), `NavigationBar` poniżej 600dp (`core/ui/adaptive_scaffold.dart`); testy `test/core/ui/`. Catalog i Coin detail: 1 kolumna, filtry w bottom sheecie, siatka kart rośnie płynnie, skala tekstu 200% bez overflow (`test/features/`); sprawdzone w przeglądarce przy 375px. Brakuje reszty ekranów |
+| F2.2 | Responsywność – tablety i desktopy                              | 3 | 🟡 | `NavigationRail` od 600dp, rozwinięta od 1200dp (`AdaptiveScaffold`); testy przy 599/600/1199/1200dp. Catalog: filtry w side sheecie (medium) i w stałym panelu 360/412dp (od expanded); Coin detail: dwa panele od expanded, tekst do 640dp; test układu przy 360…1700dp (`test/features/catalog_screen_test.dart`). Brakuje list-detail serii (E5) |
 | F3.1 | Interakcje – obsługa formularzy                                 | 2 | ❌ | |
-| F3.2 | Interakcje – dynamiczne aktualizacje treści bez przeładowania   | 2 | ❌ | |
-| F3.3 | Interakcje – informacje zwrotne (błędy, potwierdzenia)          | 2 | ❌ | |
-| F4.1 | Dane z backendu – poprawne wyświetlanie danych z serwera        | 3 | ❌ | |
+| F3.2 | Interakcje – dynamiczne aktualizacje treści bez przeładowania   | 2 | ✅ | Wyszukiwanie (debounce 300 ms), filtry, sortowanie i paginacja katalogu odświeżają wyniki bez przeładowania strony, stan w URL (`/?q=…&type=…&sort=…&page=…`) przez `catalogPageProvider` (`features/catalog/ui/catalog_view_model.dart`); testy `test/features/catalog_screen_test.dart`; sprawdzone w przeglądarce |
+| F3.3 | Interakcje – informacje zwrotne (błędy, potwierdzenia)          | 2 | 🟡 | Stany loading (skeleton), empty („No coins match your filters” + Clear filters), error (komunikat + Retry) w `core/ui/async_states.dart` i `coin_browser.dart`; 404 „Coin not found”. Brakuje SnackBarów i dialogów potwierdzeń (mutacje – E4) |
+| F4.1 | Dane z backendu – poprawne wyświetlanie danych z serwera        | 3 | ✅ | Katalog (`GET /coins`, `/coins/filters`) i szczegóły (`GET /coins/{id}`) przez `CatalogRepository` na DTO z `shared/` (`Page`, `CatalogCoin`, `CatalogFilters`, `CoinDetail`); zdjęcia z Numista przez `<img>` (`core/ui/coin_image.dart`); sprawdzone na żywym backendzie i bazie, testy z `MockClient` |
 | F4.2 | Dane z backendu – aktualizacja widoku po zmianach danych        | 3 | ❌ | |
 | F5.1 | Walidacja – sprawdzanie poprawności formatu danych              | 3 | ❌ | |
 | F5.2 | Walidacja – wyświetlanie komunikatów o błędach walidacji        | 3 | ❌ | |
@@ -130,7 +130,7 @@ Kolumna **Gdzie / jak** wskazuje pliki, endpointy lub ekrany, które realizują 
 | D2.2 | Kompletność – spójność całego rozwiązania                       | 5 | ❌ | |
 | D3.1 | Jakość kodu – czytelność i przejrzystość                        | 4 | ❌ | |
 | D3.2 | Jakość kodu – komentarze i dokumentacja                         | 3 | 🟡 | Komentarze `///` przy całym publicznym API backendu i `shared/` – wymusza je lint `public_member_api_docs` (`analysis_options.yaml`, `dart analyze` czysty); README: uruchomienie, endpointy; `CLAUDE.md` z architekturą. Brakuje komentarzy w `app/` |
-| D3.3 | Jakość kodu – brak powtórzeń (DRY)                              | 3 | 🟡 | DTO (`Coin`, `CatalogCoin`, `CoinDetail`, `CoinQuery`, `Page`, `CatalogFilters`, `ApiError`) w `shared/lib/src/models/`, używane przez backend; frontend jeszcze ich nie używa |
+| D3.3 | Jakość kodu – brak powtórzeń (DRY)                              | 3 | 🟡 | DTO (`Coin`, `CatalogCoin`, `CoinDetail`, `CoinQuery`, `Page`, `CatalogFilters`, `ApiError`) w `shared/lib/src/models/`, używane przez backend i frontend (`CatalogRepository`, `CoinQuery` buduje URL katalogu i zapytania do API); `CoinQuery` ma `==`/`hashCode` jako klucz providera. Brakuje DTO kolekcji i serii po stronie frontendu |
 | D4   | Zgodność z najlepszymi praktykami programistycznymi             | 10 | 🟡 | Warstwy Controller → Service → Repository z wstrzykiwaniem zależności, parametryzowane SQL, hasła bcrypt + JWT, sekrety w `.env` (w `.gitignore`), pula połączeń, migracje, `dart analyze` bez uwag, testy backendu i `shared`. Brakuje frontendu (MVVM, testy widgetów) |
 
 ### Zaplanowane funkcjonalności
@@ -138,8 +138,8 @@ Kolumna **Gdzie / jak** wskazuje pliki, endpointy lub ekrany, które realizują 
 Lista funkcjonalności, względem której oceniana jest kompletność (D2.1). Uzupełniać przy planowaniu, odhaczać po realizacji.
 
 - [x] Import katalogu polskich monet z Numista API do bazy (`backend/bin/import_coins.dart`) – z typem monety (`CoinType`: obiegowa / okolicznościowa / kolekcjonerska), serią, miniaturami i autorstwem zdjęć
-- [ ] Przeglądanie katalogu z wyszukiwaniem, filtrowaniem, sortowaniem i paginacją (`GET /coins`, `/coins/filters` – backend gotowy (E1), brak ekranu Catalog)
-- [ ] Szczegóły monety (`GET /coins/{id}` – backend gotowy (E1), brak ekranu Coin detail)
+- [x] Przeglądanie katalogu z wyszukiwaniem, filtrowaniem, sortowaniem i paginacją (`GET /coins`, `/coins/filters`; ekran Catalog, stan w URL)
+- [x] Szczegóły monety (`GET /coins/{id}`; ekran Coin detail, sekcja „In my collection” na razie tylko do odczytu – edycja w E4)
 - [ ] Rejestracja i logowanie (JWT, hasła bcrypt; `POST /auth/register`, `POST /auth/login`, `GET /auth/me` – backend gotowy (E3), brak ekranów)
 - [ ] Kolekcja użytkownika – dodawanie, edycja i usuwanie wpisów: ilość, data zdobycia, cena, notatka (`/me/collection/items` – backend gotowy (E4), brak ekranów)
 - [ ] Przeglądanie własnej kolekcji z filtrami, sortowaniem i statystykami (`GET /me/collection`, `/me/collection/stats` – backend gotowy (E4), brak ekranów)

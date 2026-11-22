@@ -102,6 +102,24 @@ void main() {
       expect(parsed.order, SortOrder.desc);
       expect(parsed.page, 2);
       expect(parsed.toQueryParameters(), original.toQueryParameters());
+      expect(parsed, original);
+    });
+  });
+
+  group('CoinQuery equality', () {
+    test('equal queries have equal hash codes', () {
+      const a = CoinQuery(q: 'x', minYear: 2000, page: 2);
+      const b = CoinQuery(q: 'x', minYear: 2000, page: 2);
+      expect(a, b);
+      expect(a.hashCode, b.hashCode);
+    });
+
+    test('any differing parameter makes queries unequal', () {
+      const base = CoinQuery(q: 'x');
+      expect(base == const CoinQuery(q: 'y'), isFalse);
+      expect(base == base.copyWith(page: 2), isFalse);
+      expect(base == const CoinQuery(q: 'x', order: SortOrder.desc), isFalse);
+      expect(base == const CoinQuery(q: 'x', faceValue: 2), isFalse);
     });
   });
 

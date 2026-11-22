@@ -6,6 +6,7 @@ import '../features/auth/ui/account_screen.dart';
 import '../features/auth/ui/login_screen.dart';
 import '../features/auth/ui/register_screen.dart';
 import '../features/catalog/ui/catalog_screen.dart';
+import '../features/coin_detail/ui/coin_detail_screen.dart';
 import '../features/collection/ui/collection_screen.dart';
 import '../features/series/ui/series_list_screen.dart';
 import 'auth/session_controller.dart';
@@ -19,6 +20,9 @@ const _protectedPrefixes = ['/collection', '/series', '/account'];
 /// Guests opening a protected path are sent to `/login?from=<path>`, and a
 /// signed-in user opening `/login` or `/register` is sent back to `from`.
 final routerProvider = Provider<GoRouter>((ref) {
+  // A coin opened with `push` must still appear in the browser address bar, so
+  // the link can be copied and reopened.
+  GoRouter.optionURLReflectsImperativeAPIs = true;
   final sessionChanges = ValueNotifier<int>(0);
   ref.listen(sessionProvider, (_, _) => sessionChanges.value++);
 
@@ -37,7 +41,16 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/',
-                builder: (context, state) => const CatalogScreen(),
+                builder: (context, state) =>
+                    CatalogScreen(queryParameters: state.uri.queryParameters),
+                routes: [
+                  GoRoute(
+                    path: 'coins/:id',
+                    builder: (context, state) => CoinDetailScreen(
+                      coinId: int.tryParse(state.pathParameters['id'] ?? ''),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

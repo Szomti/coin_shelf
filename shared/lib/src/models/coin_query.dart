@@ -239,6 +239,37 @@ class CoinQuery {
     pageSize: pageSize ?? this.pageSize,
   );
 
+  /// Two queries are equal when all their parameters are equal.
+  @override
+  bool operator ==(Object other) =>
+      other is CoinQuery &&
+      other.q == q &&
+      other.type == type &&
+      other.series == series &&
+      other.composition == composition &&
+      other.faceValue == faceValue &&
+      other.minYear == minYear &&
+      other.maxYear == maxYear &&
+      other.sort == sort &&
+      other.order == order &&
+      other.page == page &&
+      other.pageSize == pageSize;
+
+  @override
+  int get hashCode => Object.hash(
+    q,
+    type,
+    series,
+    composition,
+    faceValue,
+    minYear,
+    maxYear,
+    sort,
+    order,
+    page,
+    pageSize,
+  );
+
   /// Normalized parameters; defaults are always included so equal queries give
   /// equal maps (usable as a cache key).
   Map<String, String> toQueryParameters() => {
