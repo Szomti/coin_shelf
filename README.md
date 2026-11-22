@@ -45,7 +45,7 @@ Legenda: ✅ spełnione · 🟡 częściowo · ❌ brak
 
 Kolumna **Gdzie / jak** wskazuje pliki, endpointy lub ekrany, które realizują dany punkt – tak, żeby dało się go szybko zweryfikować.
 
-**Podsumowanie:** 0 / 100 pkt spełnionych (stan na 2026-11-19)
+**Podsumowanie:** 3 / 100 pkt spełnionych (stan na 2026-11-22)
 
 ### Frontend (30 pkt)
 
@@ -71,12 +71,12 @@ Kolumna **Gdzie / jak** wskazuje pliki, endpointy lub ekrany, które realizują 
 | B1.1 | Logika biznesowa – poprawna realizacja głównych funkcjonalności | 3 | ❌ | |
 | B1.2 | Logika biznesowa – obsługa przypadków brzegowych                | 3 | ❌ | |
 | B2.1 | Zapytania – obsługa GET, POST, PUT, DELETE                      | 3 | ❌ | |
-| B2.2 | Zapytania – odpowiednie kody HTTP                               | 3 | ❌ | |
-| B3.1 | Baza danych – poprawne zapytania                                | 3 | 🟡 | Schemat + migracje: `backend/db/migrations/`, `backend/lib/src/db/database.dart` (`migrate`); upsert w `CoinRepository`. Brak jeszcze zapytań dla endpointów CRUD |
-| B3.2 | Baza danych – efektywne zarządzanie połączeniami (np. pula)     | 3 | ❌ | |
+| B2.2 | Zapytania – odpowiednie kody HTTP                               | 3 | 🟡 | `GET /coins` (200/400), `/coins/filters` (200), `/coins/{id}` (200/400/404), 413/404/500 w `core/http/middleware.dart`; testy `backend/test/app_test.dart`. Kody 201/204/401/403/409/429 dojdą w E3–E4 |
+| B3.1 | Baza danych – poprawne zapytania                                | 3 | 🟡 | Schemat + migracje: `backend/db/migrations/` (001, 004), `core/db/database.dart` (`migrate`); zapytania katalogu w `PostgresCoinRepository` (`features/coins/coin_repository.dart`). Zapytania katalogu sprawdzone na żywej bazie (1023 monety); brak jeszcze zapytań dla kolekcji |
+| B3.2 | Baza danych – efektywne zarządzanie połączeniami (np. pula)     | 3 | ✅ | Jedna pula `Pool` tworzona raz w `bin/server.dart` (`createPool`, `POSTGRES_POOL_SIZE`), zamykana przy SIGINT; sprawdzone na żywej bazie |
 | B4.1 | Bezpieczeństwo – uwierzytelnianie i autoryzacja                 | 3 | ❌ | |
-| B4.2 | Bezpieczeństwo – ochrona przed SQL Injection, XSS itp.          | 3 | 🟡 | Zapytania parametryzowane (`Sql.named`) w `backend/lib/src/coins/coin_repository.dart`; brak jeszcze endpointów i sanityzacji wejścia od użytkownika |
-| B5.1 | Wydajność – efektywne przetwarzanie zapytań                     | 3 | ❌ | |
+| B4.2 | Bezpieczeństwo – ochrona przed SQL Injection, XSS itp.          | 3 | 🟡 | `Sql.named` + whitelista kolumn sortowania i escapowanie `ILIKE` w `PostgresCoinRepository`; walidacja `CoinQuery` w `shared`; nagłówki bezpieczeństwa, CORS, limit body 64 KB w `core/http/middleware.dart`. Brak jeszcze auth/zapisu danych użytkownika |
+| B5.1 | Wydajność – efektywne przetwarzanie zapytań                     | 3 | 🟡 | Filtrowanie, sortowanie, paginacja i total (`COUNT(*) OVER()`) w jednym zapytaniu SQL; indeksy trigramowe w `004_search_indexes.sql`. Sprawdzone na żywej bazie; brak jeszcze agregatów kolekcji/serii |
 | B5.2 | Wydajność – implementacja cachowania                            | 3 | ❌ | |
 
 ### Dodatkowe kryteria (40 pkt)
@@ -89,7 +89,7 @@ Kolumna **Gdzie / jak** wskazuje pliki, endpointy lub ekrany, które realizują 
 | D2.2 | Kompletność – spójność całego rozwiązania                       | 5 | ❌ | |
 | D3.1 | Jakość kodu – czytelność i przejrzystość                        | 4 | ❌ | |
 | D3.2 | Jakość kodu – komentarze i dokumentacja                         | 3 | ❌ | |
-| D3.3 | Jakość kodu – brak powtórzeń (DRY)                              | 3 | 🟡 | Model `Coin` (JSON) we wspólnym `shared/lib/src/models/coin.dart`, używany przez backend; frontend jeszcze go nie używa |
+| D3.3 | Jakość kodu – brak powtórzeń (DRY)                              | 3 | 🟡 | DTO (`Coin`, `CatalogCoin`, `CoinDetail`, `CoinQuery`, `Page`, `CatalogFilters`, `ApiError`) w `shared/lib/src/models/`, używane przez backend; frontend jeszcze ich nie używa |
 | D4   | Zgodność z najlepszymi praktykami programistycznymi             | 10 | ❌ | |
 
 ### Zaplanowane funkcjonalności
@@ -97,5 +97,10 @@ Kolumna **Gdzie / jak** wskazuje pliki, endpointy lub ekrany, które realizują 
 Lista funkcjonalności, względem której oceniana jest kompletność (D2.1). Uzupełniać przy planowaniu, odhaczać po realizacji.
 
 - [x] Import katalogu polskich monet z Numista API do bazy (`backend/bin/import_coins.dart`) – z typem monety (`CoinType`: obiegowa / okolicznościowa / kolekcjonerska), serią, miniaturami i autorstwem zdjęć
-- [ ] Przeglądanie katalogu z filtrowaniem i paginacją (`GET /coins`)
-- [ ] _(do uzupełnienia)_
+- [ ] Przeglądanie katalogu z wyszukiwaniem, filtrowaniem, sortowaniem i paginacją (`GET /coins`, `/coins/filters` – backend gotowy (E1), brak ekranu Catalog)
+- [ ] Szczegóły monety (`GET /coins/{id}` – backend gotowy (E1), brak ekranu Coin detail)
+- [ ] Rejestracja i logowanie (JWT, hasła bcrypt; `POST /auth/register`, `POST /auth/login`)
+- [ ] Kolekcja użytkownika – dodawanie, edycja i usuwanie wpisów: ilość, data zdobycia, cena, notatka (`/me/collection/items`)
+- [ ] Przeglądanie własnej kolekcji z filtrami, sortowaniem i statystykami (`GET /me/collection`, `/me/collection/stats`)
+- [ ] Postęp serii (% posiadanych) z listą brakujących monet (`GET /me/series`, `/me/series/coins`)
+- [ ] Responsywny layout Material 3 (compact → extra-large: pasek / szyna nawigacyjna, układy feed i list-detail)

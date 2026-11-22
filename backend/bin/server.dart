@@ -1,57 +1,47 @@
 import 'dart:io';
 
-import 'package:backend/src/config/env.dart';
-import 'package:backend/src/db/database.dart';
-import 'package:postgres/postgres.dart';
-import 'package:shelf/shelf.dart';
+import 'package:backend/src/app.dart';
+import 'package:backend/src/core/config/env.dart';
+import 'package:backend/src/core/db/database.dart';
+import 'package:backend/src/features/coins/coin_repository.dart';
+import 'package:backend/src/features/coins/coin_service.dart';
 import 'package:shelf/shelf_io.dart';
-import 'package:shelf_router/shelf_router.dart';
 
-// Configure routes.
-final _router = Router()
-  ..get('/', _rootHandler)
-  ..get('/echo/<message>', _echoHandler);
-
-Response _rootHandler(Request req) {
-  return Response.ok('Hello, World!\n');
-}
-
-Response _echoHandler(Request request) {
-  final message = request.params['message'];
-  return Response.ok('$message\n');
-}
-
-Future<void> _migrateOnStart() async {
+void main(List<String> args) async {
   final env = loadEnv();
-  final connection = await Connection.open(
-    endpointFromEnv(env),
-    settings: localConnectionSettings,
-  );
+
+  // One pool for the whole process (connections are reused between requests).
+  final pool = createPool(env);
 
   final migrationsDir = Directory.fromUri(
     Platform.script.resolve('../db/migrations/'),
   );
-  final applied = await migrate(connection, migrationsDir);
+  final applied = await migrate(pool, migrationsDir);
+  print(
+    applied.isEmpty
+        ? 'Nothing to migrate'
+        : 'Migrated (${applied.length}): ${applied.join(', ')}',
+  );
 
-  if (applied.isEmpty) return print('Nothing to migrate');
-  print('Migrated (${applied.length}):');
-  for (final migration in applied) {
-    print('\n$migration');
-  }
-}
-
-void main(List<String> args) async {
-  await _migrateOnStart();
-  // Use any available host or container IP (usually `0.0.0.0`).
-  final ip = InternetAddress.anyIPv4;
-
-  // Configure a pipeline that logs requests.
-  final handler = Pipeline()
-      .addMiddleware(logRequests())
-      .addHandler(_router.call);
+  final handler = buildHandler(
+    AppDependencies(
+      coinService: CoinService(PostgresCoinRepository(pool)),
+      corsOrigin: switch (env['CORS_ORIGIN']) {
+        null || '' => null,
+        final origin => origin,
+      },
+    ),
+  );
 
   // For running in containers, we respect the PORT environment variable.
   final port = int.parse(Platform.environment['PORT'] ?? '8080');
-  final server = await serve(handler, ip, port);
+  final server = await serve(handler, InternetAddress.anyIPv4, port);
   print('Server listening on port ${server.port}');
+
+  ProcessSignal.sigint.watch().listen((_) async {
+    print('Shutting down...');
+    await server.close();
+    await pool.close();
+    exit(0);
+  });
 }

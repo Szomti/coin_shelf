@@ -17,9 +17,9 @@ library;
 import 'dart:io';
 
 import 'package:args/args.dart';
-import 'package:backend/src/coins/coin_repository.dart';
-import 'package:backend/src/config/env.dart';
-import 'package:backend/src/db/database.dart';
+import 'package:backend/src/features/coins/coin_repository.dart';
+import 'package:backend/src/core/config/env.dart';
+import 'package:backend/src/core/db/database.dart';
 import 'package:backend/src/numista/numista_client.dart';
 import 'package:backend/src/numista/numista_mapper.dart';
 import 'package:dotenv/dotenv.dart';
@@ -151,7 +151,7 @@ Future<void> _save(DotEnv env, List<Coin> coins) async {
 
     // One transaction: either the whole import lands, or nothing changes.
     final inserted = await connection.runTx((tx) async {
-      final repository = CoinRepository(tx);
+      final repository = PostgresCoinRepository(tx);
       var inserted = 0;
       for (final coin in coins) {
         if (await repository.upsertByNumistaId(coin)) inserted++;
