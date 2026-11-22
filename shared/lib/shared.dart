@@ -12,4 +12,5 @@ export 'src/models/coin_detail.dart';
 export 'src/models/coin_query.dart';
 export 'src/models/coin_type.dart';
 export 'src/models/page.dart';
+export 'src/models/series.dart';
 export 'src/validation/validators.dart';

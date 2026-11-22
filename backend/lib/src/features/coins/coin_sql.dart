@@ -31,7 +31,7 @@ const sortColumns = {
   final params = <String, Object?>{};
   if (query.q != null) {
     conditions.add('(title ILIKE @q OR series ILIKE @q)');
-    params['q'] = '%${_escapeLike(query.q!)}%';
+    params['q'] = '%${escapeLike(query.q!)}%';
   }
   if (query.type != null) {
     conditions.add('coin_type = @type');
@@ -64,7 +64,7 @@ const sortColumns = {
 
 /// Escapes the LIKE wildcards (percent, underscore) and the backslash
 /// escape character, so user text is matched literally by ILIKE.
-String _escapeLike(String text) =>
+String escapeLike(String text) =>
     text.replaceAllMapped(RegExp(r'[\%_]'), (m) => '\${m[0]}');
 
 /// Maps a row selected with [catalogColumns] (plus optional `owned_quantity`).

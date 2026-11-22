@@ -45,7 +45,7 @@ Legenda: ✅ spełnione · 🟡 częściowo · ❌ brak
 
 Kolumna **Gdzie / jak** wskazuje pliki, endpointy lub ekrany, które realizują dany punkt – tak, żeby dało się go szybko zweryfikować.
 
-**Podsumowanie:** 24 / 100 pkt spełnionych (stan na 2026-11-22)
+**Podsumowanie:** 27 / 100 pkt spełnionych (stan na 2026-11-22)
 
 ### Frontend (30 pkt)
 
@@ -68,7 +68,7 @@ Kolumna **Gdzie / jak** wskazuje pliki, endpointy lub ekrany, które realizują 
 
 | #   | Kryterium                                                        | Pkt | Status | Gdzie / jak |
 |-----|------------------------------------------------------------------|----:|:------:|-------------|
-| B1.1 | Logika biznesowa – poprawna realizacja głównych funkcjonalności | 3 | 🟡 | Katalog z wyszukiwaniem/filtrami (`GET /coins`), kolekcja użytkownika: wpisy, widok z sumami i statystyki (`/me/collection*`, `features/collection/`), `ownedQuantity` i `myItems` w katalogu. Brakuje postępu serii (E5) |
+| B1.1 | Logika biznesowa – poprawna realizacja głównych funkcjonalności | 3 | ✅ | Katalog z wyszukiwaniem/filtrami (`GET /coins`), kolekcja użytkownika: wpisy, widok z sumami i statystyki (`/me/collection*`, `features/collection/`), `ownedQuantity` i `myItems` w katalogu, postęp serii i brakujące monety (`GET /me/series`, `GET /me/series/coins`, `features/series/`); sprawdzone na żywej bazie |
 | B1.2 | Logika biznesowa – obsługa przypadków brzegowych                | 3 | ✅ | Walidacja wspólna z frontendem (`shared/lib/src/validation/validators.dart`) zbierająca błędy wszystkich pól; reguły w `CollectionService`: data nie z przyszłości i nie wcześniej niż `min_year` monety, 404 dla nieistniejącej monety/wpisu, 403 dla cudzego wpisu, 409 przy zajętym emailu (też przy wyścigu – unikalny indeks), 400 przy złym JSON/typie pola/`minYear > maxYear`, 413 przy za dużym body; testy `backend/test/collection_test.dart` |
 | B2.1 | Zapytania – obsługa GET, POST, PUT, DELETE                      | 3 | ✅ | `GET /coins*`, `GET /me/collection*`, `POST /me/collection/items`, `PUT` i `DELETE /me/collection/items/{id}`, `POST /auth/*` – `features/*/…_controller.dart`; sprawdzone na żywej bazie |
 | B2.2 | Zapytania – odpowiednie kody HTTP                               | 3 | ✅ | 200/201 (+`Location`)/204/400/401/403/404/409/413/429/500 – wyjątki w `core/http/api_exception.dart`, mapowanie w `errorHandler`; każdy kod pokryty testem w `backend/test/` (`app_test`, `auth_test`, `collection_test`) |
@@ -83,7 +83,7 @@ Kolumna **Gdzie / jak** wskazuje pliki, endpointy lub ekrany, które realizują 
 
 | #   | Kryterium                                                        | Pkt | Status | Gdzie / jak |
 |-----|------------------------------------------------------------------|----:|:------:|-------------|
-| D1.1 | Innowacyjność – oryginalne podejście do tematu                  | 5 | ❌ | |
+| D1.1 | Innowacyjność – oryginalne podejście do tematu                  | 5 | 🟡 | Oryginalny element: postęp kompletowania serii z listą brakujących monet (`/me/series`, `/me/series/coins`). Brakuje ekranów we froncie |
 | D1.2 | Innowacyjność – nowoczesne technologie lub metody               | 5 | ❌ | |
 | D2.1 | Kompletność – realizacja wszystkich zaplanowanych funkcjonalności | 5 | ❌ | |
 | D2.2 | Kompletność – spójność całego rozwiązania                       | 5 | ❌ | |
@@ -102,5 +102,5 @@ Lista funkcjonalności, względem której oceniana jest kompletność (D2.1). Uz
 - [ ] Rejestracja i logowanie (JWT, hasła bcrypt; `POST /auth/register`, `POST /auth/login`, `GET /auth/me` – backend gotowy (E3), brak ekranów)
 - [ ] Kolekcja użytkownika – dodawanie, edycja i usuwanie wpisów: ilość, data zdobycia, cena, notatka (`/me/collection/items` – backend gotowy (E4), brak ekranów)
 - [ ] Przeglądanie własnej kolekcji z filtrami, sortowaniem i statystykami (`GET /me/collection`, `/me/collection/stats` – backend gotowy (E4), brak ekranów)
-- [ ] Postęp serii (% posiadanych) z listą brakujących monet (`GET /me/series`, `/me/series/coins`)
+- [ ] Postęp serii (% posiadanych) z listą brakujących monet (`GET /me/series`, `/me/series/coins` – backend gotowy (E5), brak ekranów)
 - [ ] Responsywny layout Material 3 (compact → extra-large: pasek / szyna nawigacyjna, układy feed i list-detail)

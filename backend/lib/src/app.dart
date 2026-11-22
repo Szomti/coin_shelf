@@ -12,6 +12,8 @@ import 'features/coins/coin_controller.dart';
 import 'features/collection/collection_controller.dart';
 import 'features/collection/collection_service.dart';
 import 'features/coins/coin_service.dart';
+import 'features/series/series_controller.dart';
+import 'features/series/series_service.dart';
 
 /// Largest accepted request body.
 const maxBodyBytes = 64 * 1024;
@@ -23,9 +25,13 @@ class AppDependencies {
     required this.coinService,
     required this.authService,
     required this.collectionService,
+    required this.seriesService,
     required this.tokenService,
     this.corsOrigin,
   });
+
+  /// Series progress of the signed-in user.
+  final SeriesService seriesService;
 
   /// Catalogue logic.
   final CoinService coinService;
@@ -63,6 +69,12 @@ Handler buildHandler(AppDependencies deps, {void Function(String)? log}) {
               .addHandler(
                 CollectionController(deps.collectionService).router.call,
               ),
+        )
+        ..mount(
+          '/me/series',
+          const Pipeline()
+              .addMiddleware(requireAuth())
+              .addHandler(SeriesController(deps.seriesService).router.call),
         )
         ..mount(
           '/coins',

@@ -12,6 +12,8 @@ import 'package:backend/src/features/coins/coin_repository.dart';
 import 'package:backend/src/features/coins/coin_service.dart';
 import 'package:backend/src/features/collection/collection_repository.dart';
 import 'package:backend/src/features/collection/collection_service.dart';
+import 'package:backend/src/features/series/series_repository.dart';
+import 'package:backend/src/features/series/series_service.dart';
 import 'package:shelf/shelf_io.dart';
 
 void main(List<String> args) async {
@@ -38,6 +40,7 @@ void main(List<String> args) async {
     AppDependencies(
       coinService: CoinService(coins, collection: collection),
       collectionService: CollectionService(collection, coins),
+      seriesService: SeriesService(PostgresSeriesRepository(pool)),
       authService: AuthService(
         PostgresUserRepository(pool),
         const PasswordHasher(),

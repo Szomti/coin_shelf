@@ -8,7 +8,51 @@ import 'package:backend/src/features/coins/coin_repository.dart';
 import 'package:backend/src/features/coins/coin_service.dart';
 import 'package:backend/src/features/collection/collection_repository.dart';
 import 'package:backend/src/features/collection/collection_service.dart';
+import 'package:backend/src/features/series/series_repository.dart';
+import 'package:backend/src/features/series/series_service.dart';
 import 'package:shared/shared.dart';
+
+/// Series storage returning fixed data and remembering the last call.
+class FakeSeriesRepository implements SeriesRepository {
+  FakeSeriesRepository({this.known = const ['Euro']});
+
+  /// Series names that "exist".
+  final List<String> known;
+  SeriesSort? lastSort;
+  SeriesScope? lastScope;
+  String? lastQ;
+  SeriesCoinStatus? lastStatus;
+  int? lastPage;
+
+  @override
+  Future<List<SeriesProgress>> progress(
+    int userId, {
+    String? q,
+    required SeriesSort sort,
+    required SeriesScope scope,
+  }) async {
+    lastQ = q;
+    lastSort = sort;
+    lastScope = scope;
+    return const [SeriesProgress(name: 'Euro', totalCoins: 8, ownedCoins: 3)];
+  }
+
+  @override
+  Future<bool> exists(String name) async => known.contains(name);
+
+  @override
+  Future<Page<CatalogCoin>> coins(
+    int userId, {
+    required String name,
+    required SeriesCoinStatus status,
+    required int page,
+    required int pageSize,
+  }) async {
+    lastStatus = status;
+    lastPage = page;
+    return Page(items: const [], page: page, pageSize: pageSize, totalItems: 0);
+  }
+}
 
 /// Users kept in a list; emails compare case-insensitively like the DB index.
 class FakeUserRepository implements UserRepository {
@@ -57,6 +101,7 @@ AppDependencies testDeps(
   FakeUserRepository? users,
   LoginLimiter? limiter,
   TokenService? tokens,
+  SeriesRepository? series,
 }) {
   final tokenService = tokens ?? testTokens();
   return AppDependencies(
@@ -66,6 +111,7 @@ AppDependencies testDeps(
       coins ?? CountingRepository(),
       today: () => today ?? DateTime(2026, 6, 15),
     ),
+    seriesService: SeriesService(series ?? FakeSeriesRepository()),
     authService: AuthService(
       users ?? FakeUserRepository(),
       testHasher,
