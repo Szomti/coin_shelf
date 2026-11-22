@@ -168,6 +168,24 @@ Future<AppHarness> pumpApp(
   return AppHarness(container, api);
 }
 
+/// JSON of a successful register or login response.
+Map<String, Object?> authJson({String name = 'Ada', String email = 'a@b.pl'}) =>
+    AuthResponse(
+      token: 'jwt',
+      user: User(id: 1, email: email, displayName: name),
+    ).toJson();
+
+/// API that answers `/auth/*` through [auth] and everything else with an empty
+/// catalogue.
+FakeApi authApi(Future<http.Response> Function(http.Request request) auth) {
+  final catalog = catalogApi([]);
+  return FakeApi(
+    (request) => request.url.path.startsWith('/auth')
+        ? auth(request)
+        : catalog.handler(request),
+  );
+}
+
 /// API that serves [coins] for the list, plus filters and details.
 FakeApi catalogApi(
   List<CatalogCoin> coins, {

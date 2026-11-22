@@ -78,11 +78,13 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
               GoRoute(
                 path: '/login',
-                builder: (context, state) => const LoginScreen(),
+                builder: (context, state) =>
+                    LoginScreen(from: state.uri.queryParameters['from']),
               ),
               GoRoute(
                 path: '/register',
-                builder: (context, state) => const RegisterScreen(),
+                builder: (context, state) =>
+                    RegisterScreen(from: state.uri.queryParameters['from']),
               ),
             ],
           ),
