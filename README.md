@@ -50,6 +50,7 @@ cd app && fvm flutter run -d chrome
 ```bash
 cd backend && fvm dart analyze && fvm dart test
 cd shared  && fvm dart analyze && fvm dart test
+cd app     && fvm flutter analyze && fvm flutter test
 ```
 
 Testy backendu działają na fake'owych repozytoriach, więc nie potrzebują bazy. Lint `public_member_api_docs` wymusza komentarze `///` przy publicznym API.
@@ -91,11 +92,11 @@ Kolumna **Gdzie / jak** wskazuje pliki, endpointy lub ekrany, które realizują 
 
 | #   | Kryterium                                                        | Pkt | Status | Gdzie / jak |
 |-----|------------------------------------------------------------------|----:|:------:|-------------|
-| F1.1 | Intuicyjny UI – czytelny układ strony                           | 2 | ❌ | |
-| F1.2 | Intuicyjny UI – spójna kolorystyka i design                     | 2 | ❌ | |
-| F1.3 | Intuicyjny UI – łatwa nawigacja                                 | 2 | ❌ | |
-| F2.1 | Responsywność – urządzenia mobilne                              | 3 | ❌ | |
-| F2.2 | Responsywność – tablety i desktopy                              | 3 | ❌ | |
+| F1.1 | Intuicyjny UI – czytelny układ strony                           | 2 | ❌ | Jest tylko szkielet (`AdaptiveScaffold`); ekrany z treścią to placeholdery (E2+) |
+| F1.2 | Intuicyjny UI – spójna kolorystyka i design                     | 2 | 🟡 | Motyw M3 jasny/ciemny z jednego seeda, tylko role `ColorScheme` (`app/lib/src/core/theme.dart`, `themeMode: system` w `app.dart`). Brakuje ekranów z treścią |
+| F1.3 | Intuicyjny UI – łatwa nawigacja                                 | 2 | 🟡 | Cztery zakładki Catalog / My collection / Series / Account (Sign in) z zachowaniem stanu (`StatefulShellRoute` w `core/router.dart`, `core/ui/app_shell.dart`), guard dla gości (redirect na `/login?from=`); testy `test/core/router_test.dart`. Brakuje treści ekranów |
+| F2.1 | Responsywność – urządzenia mobilne                              | 3 | 🟡 | Breakpointy M3 i tokeny (`core/ui/layout_tokens.dart`), `NavigationBar` poniżej 600dp (`core/ui/adaptive_scaffold.dart`); testy `test/core/ui/`. Brakuje responsywnych ekranów |
+| F2.2 | Responsywność – tablety i desktopy                              | 3 | 🟡 | `NavigationRail` od 600dp, rozwinięta od 1200dp (`AdaptiveScaffold`); testy przy 599/600/1199/1200dp. Brakuje paneli i siatek w ekranach (E2+) |
 | F3.1 | Interakcje – obsługa formularzy                                 | 2 | ❌ | |
 | F3.2 | Interakcje – dynamiczne aktualizacje treści bez przeładowania   | 2 | ❌ | |
 | F3.3 | Interakcje – informacje zwrotne (błędy, potwierdzenia)          | 2 | ❌ | |
@@ -143,4 +144,4 @@ Lista funkcjonalności, względem której oceniana jest kompletność (D2.1). Uz
 - [ ] Kolekcja użytkownika – dodawanie, edycja i usuwanie wpisów: ilość, data zdobycia, cena, notatka (`/me/collection/items` – backend gotowy (E4), brak ekranów)
 - [ ] Przeglądanie własnej kolekcji z filtrami, sortowaniem i statystykami (`GET /me/collection`, `/me/collection/stats` – backend gotowy (E4), brak ekranów)
 - [ ] Postęp serii (% posiadanych) z listą brakujących monet (`GET /me/series`, `/me/series/coins` – backend gotowy (E5), brak ekranów)
-- [ ] Responsywny layout Material 3 (compact → extra-large: pasek / szyna nawigacyjna, układy feed i list-detail)
+- [ ] Responsywny layout Material 3 (compact → extra-large: pasek / szyna nawigacyjna, układy feed i list-detail) – zrobione: nawigacja adaptacyjna, tokeny, motyw, router, `ApiClient` (E1); brak układów ekranów (E2+)

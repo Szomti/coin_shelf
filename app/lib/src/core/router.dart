@@ -1,0 +1,117 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../features/auth/ui/account_screen.dart';
+import '../features/auth/ui/login_screen.dart';
+import '../features/auth/ui/register_screen.dart';
+import '../features/catalog/ui/catalog_screen.dart';
+import '../features/collection/ui/collection_screen.dart';
+import '../features/series/ui/series_list_screen.dart';
+import 'auth/session_controller.dart';
+import 'ui/app_shell.dart';
+
+/// Paths that only signed-in users may open.
+const _protectedPrefixes = ['/collection', '/series', '/account'];
+
+/// Provides the app router.
+///
+/// Guests opening a protected path are sent to `/login?from=<path>`, and a
+/// signed-in user opening `/login` or `/register` is sent back to `from`.
+final routerProvider = Provider<GoRouter>((ref) {
+  final sessionChanges = ValueNotifier<int>(0);
+  ref.listen(sessionProvider, (_, _) => sessionChanges.value++);
+
+  final router = GoRouter(
+    initialLocation: '/',
+    refreshListenable: sessionChanges,
+    redirect: (context, state) => redirectFor(
+      signedIn: ref.read(sessionProvider) != null,
+      location: state.uri,
+    ),
+    routes: [
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => AppShell(navigationShell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (context, state) => const CatalogScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/collection',
+                builder: (context, state) => const CollectionScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/series',
+                builder: (context, state) => const SeriesListScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/account',
+                builder: (context, state) => const AccountScreen(),
+              ),
+              GoRoute(
+                path: '/login',
+                builder: (context, state) => const LoginScreen(),
+              ),
+              GoRoute(
+                path: '/register',
+                builder: (context, state) => const RegisterScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  );
+  ref.onDispose(() {
+    router.dispose();
+    sessionChanges.dispose();
+  });
+  return router;
+});
+
+/// Returns the path to redirect to for [location], or `null` to stay.
+///
+/// Exposed for testing.
+@visibleForTesting
+String? redirectFor({required bool signedIn, required Uri location}) {
+  final path = location.path;
+  if (!signedIn) {
+    final protected = _protectedPrefixes.any(
+      (prefix) => path == prefix || path.startsWith('$prefix/'),
+    );
+    if (protected) {
+      return Uri(
+        path: '/login',
+        queryParameters: {'from': location.toString()},
+      ).toString();
+    }
+    return null;
+  }
+  if (path == '/login' || path == '/register') {
+    return _safeFrom(location.queryParameters['from']);
+  }
+  return null;
+}
+
+/// Accepts only in-app absolute paths, so `from` cannot cause an open redirect.
+String _safeFrom(String? from) {
+  if (from == null || !from.startsWith('/') || from.startsWith('//')) {
+    return '/collection';
+  }
+  return from;
+}
