@@ -47,6 +47,33 @@ const catalogSortOptions = [
   SortOption('Diameter, smallest first', CoinSortField.diameter, SortOrder.asc),
 ];
 
+/// Sort options of the collection: the catalogue ones plus its own fields.
+const collectionSortOptions = [
+  ...catalogSortOptions,
+  SortOption(
+    'Date acquired, newest first',
+    CoinSortField.acquiredOn,
+    SortOrder.desc,
+  ),
+  SortOption(
+    'Date acquired, oldest first',
+    CoinSortField.acquiredOn,
+    SortOrder.asc,
+  ),
+  SortOption(
+    'Price paid, highest first',
+    CoinSortField.pricePaid,
+    SortOrder.desc,
+  ),
+  SortOption(
+    'Price paid, lowest first',
+    CoinSortField.pricePaid,
+    SortOrder.asc,
+  ),
+  SortOption('Quantity, most first', CoinSortField.quantity, SortOrder.desc),
+  SortOption('Quantity, fewest first', CoinSortField.quantity, SortOrder.asc),
+];
+
 /// Search, filters, sorting, grid and pagination for a list of coins.
 ///
 /// The widget holds no query of its own: it shows [query] and reports every
@@ -65,6 +92,9 @@ class CoinBrowser extends StatefulWidget {
     required this.onOpenCoin,
     required this.onRetry,
     this.sortOptions = catalogSortOptions,
+    this.header,
+    this.detailFor,
+    this.emptyView,
   });
 
   /// Current search, filters, sort and page.
@@ -87,6 +117,16 @@ class CoinBrowser extends StatefulWidget {
 
   /// Entries of the sort menu.
   final List<SortOption> sortOptions;
+
+  /// Content above the search box (e.g. collection totals).
+  final Widget? header;
+
+  /// Extra line for the card of a coin, shown instead of its type.
+  final String? Function(CatalogCoin coin)? detailFor;
+
+  /// Shown instead of "No coins match your filters" when there is nothing to
+  /// filter, i.e. no search text, no filters and no results.
+  final Widget? emptyView;
 
   @override
   State<CoinBrowser> createState() => _CoinBrowserState();
@@ -254,6 +294,10 @@ class _Results extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (_browser.header != null) ...[
+                  _browser.header!,
+                  const SizedBox(height: Spacing.lg),
+                ],
                 _SearchField(state: state),
                 const SizedBox(height: Spacing.md),
                 _Toolbar(state: state, wide: wide),
@@ -315,10 +359,13 @@ class _Results extends StatelessWidget {
     }
     if (data.items.isEmpty) {
       final pastEnd = data.totalItems > 0;
+      final nothingToFilter = query.q == null && !query.hasFilters && !pastEnd;
       return [
         SliverFillRemaining(
           hasScrollBody: false,
-          child: pastEnd
+          child: nothingToFilter && _browser.emptyView != null
+              ? _browser.emptyView!
+              : pastEnd
               ? EmptyView(
                   message: 'This page is empty',
                   actionLabel: 'Go to first page',
@@ -342,7 +389,11 @@ class _Results extends StatelessWidget {
           itemCount: data.items.length,
           itemBuilder: (context, index) {
             final coin = data.items[index];
-            return CoinCard(coin: coin, onTap: () => _browser.onOpenCoin(coin));
+            return CoinCard(
+              coin: coin,
+              detail: _browser.detailFor?.call(coin),
+              onTap: () => _browser.onOpenCoin(coin),
+            );
           },
         ),
       ),

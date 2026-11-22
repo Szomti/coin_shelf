@@ -58,7 +58,9 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/collection',
-                builder: (context, state) => const CollectionScreen(),
+                builder: (context, state) => CollectionScreen(
+                  queryParameters: state.uri.queryParameters,
+                ),
               ),
             ],
           ),

@@ -14,13 +14,21 @@ const double coinCardTextHeight = 124;
 /// [SliverCoinGrid].
 class CoinCard extends StatelessWidget {
   /// Creates a card for [coin] that calls [onTap] when pressed.
-  const CoinCard({super.key, required this.coin, required this.onTap});
+  const CoinCard({
+    super.key,
+    required this.coin,
+    required this.onTap,
+    this.detail,
+  });
 
   /// Coin to show.
   final CatalogCoin coin;
 
   /// Called when the card is pressed.
   final VoidCallback onTap;
+
+  /// Line shown at the bottom instead of the coin type (e.g. what was spent).
+  final String? detail;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +38,8 @@ class CoinCard extends StatelessWidget {
     final label =
         '${coin.title}, $years, '
         '${formatFaceValue(coin.faceValue, coin.currency)}'
-        '${owned > 0 ? ', $owned owned' : ''}';
+        '${owned > 0 ? ', $owned owned' : ''}'
+        '${detail != null ? ', $detail' : ''}';
 
     return Semantics(
       label: label,
@@ -90,7 +99,7 @@ class CoinCard extends StatelessWidget {
                       ),
                       const Spacer(),
                       Text(
-                        coinTypeLabel(coin.coinType),
+                        detail ?? coinTypeLabel(coin.coinType),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelSmall?.copyWith(

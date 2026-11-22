@@ -12,5 +12,12 @@ ThemeData buildTheme(Brightness brightness) {
     seedColor: _seedColor,
     brightness: brightness,
   );
-  return ThemeData(colorScheme: colorScheme, useMaterial3: true);
+  return ThemeData(
+    colorScheme: colorScheme,
+    useMaterial3: true,
+    // Desktop and web default to small, dense controls; keep touch targets at
+    // least 48dp everywhere (see app/MATERIAL.md).
+    materialTapTargetSize: MaterialTapTargetSize.padded,
+    visualDensity: VisualDensity.standard,
+  );
 }

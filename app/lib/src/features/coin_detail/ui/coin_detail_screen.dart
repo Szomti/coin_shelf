@@ -44,7 +44,10 @@ class CoinDetailScreen extends ConsumerWidget {
       ),
       body: switch (detail) {
         null => const EmptyView(message: 'Coin not found'),
-        AsyncData(:final value) => _DetailBody(detail: value),
+        // Also while reloading after a change, so the page does not flash.
+        final loaded when loaded.value != null => _DetailBody(
+          detail: loaded.value!,
+        ),
         AsyncError(:final error) when _isNotFound(error) => const EmptyView(
           message: 'Coin not found',
         ),
