@@ -6,6 +6,8 @@ import 'package:backend/src/features/auth/token_service.dart';
 import 'package:backend/src/features/auth/user_repository.dart';
 import 'package:backend/src/features/coins/coin_repository.dart';
 import 'package:backend/src/features/coins/coin_service.dart';
+import 'package:backend/src/features/collection/collection_repository.dart';
+import 'package:backend/src/features/collection/collection_service.dart';
 import 'package:shared/shared.dart';
 
 /// Users kept in a list; emails compare case-insensitively like the DB index.
@@ -48,6 +50,9 @@ TokenService testTokens({DateTime Function()? now}) =>
 /// Builds dependencies with fake auth storage.
 AppDependencies testDeps(
   CoinService coinService, {
+  FakeCollectionRepository? collection,
+  CoinRepository? coins,
+  DateTime? today,
   String? corsOrigin,
   FakeUserRepository? users,
   LoginLimiter? limiter,
@@ -56,6 +61,11 @@ AppDependencies testDeps(
   final tokenService = tokens ?? testTokens();
   return AppDependencies(
     coinService: coinService,
+    collectionService: CollectionService(
+      collection ?? FakeCollectionRepository(),
+      coins ?? CountingRepository(),
+      today: () => today ?? DateTime(2026, 6, 15),
+    ),
     authService: AuthService(
       users ?? FakeUserRepository(),
       testHasher,
@@ -72,10 +82,12 @@ class CountingRepository implements CoinRepository {
   int searches = 0;
   int filterCalls = 0;
   int finds = 0;
+  int? lastUserId;
 
   @override
-  Future<Page<CatalogCoin>> search(CoinQuery query) async {
+  Future<Page<CatalogCoin>> search(CoinQuery query, {int? userId}) async {
     searches++;
+    lastUserId = userId;
     return Page(
       items: const [],
       page: query.page,
@@ -108,4 +120,69 @@ class CountingRepository implements CoinRepository {
           )
         : null;
   }
+}
+
+/// In-memory collection storage.
+class FakeCollectionRepository implements CollectionRepository {
+  final items = <StoredItem>[];
+  CoinQuery? lastQuery;
+  var _nextId = 1;
+
+  @override
+  Future<StoredItem?> findById(int id) async =>
+      items.where((s) => s.item.id == id).firstOrNull;
+
+  @override
+  Future<List<CollectionItem>> listItems(int userId, {int? coinId}) async => [
+    for (final s in items)
+      if (s.userId == userId && (coinId == null || s.item.coinId == coinId))
+        s.item,
+  ];
+
+  CollectionItem _build(int id, CollectionItemRequest r) => CollectionItem(
+    id: id,
+    coinId: r.coinId!,
+    quantity: r.quantity!,
+    acquiredOn: r.acquiredOn,
+    pricePaidMinor: r.pricePaidMinor,
+    notes: r.notes,
+  );
+
+  @override
+  Future<CollectionItem> create(int userId, CollectionItemRequest r) async {
+    final item = _build(_nextId++, r);
+    items.add(StoredItem(userId, item));
+    return item;
+  }
+
+  @override
+  Future<CollectionItem> update(int id, CollectionItemRequest r) async {
+    final index = items.indexWhere((s) => s.item.id == id);
+    final item = _build(id, r);
+    items[index] = StoredItem(items[index].userId, item);
+    return item;
+  }
+
+  @override
+  Future<void> delete(int id) async =>
+      items.removeWhere((s) => s.item.id == id);
+
+  @override
+  Future<Page<CollectionEntry>> search(int userId, CoinQuery query) async {
+    lastQuery = query;
+    return Page(
+      items: const [],
+      page: query.page,
+      pageSize: query.pageSize,
+      totalItems: 0,
+    );
+  }
+
+  @override
+  Future<CollectionStats> stats(int userId) async => CollectionStats(
+    uniqueCoins: items.where((s) => s.userId == userId).length,
+    totalQuantity: 0,
+    totalSpentMinor: 0,
+    completedSeries: 0,
+  );
 }

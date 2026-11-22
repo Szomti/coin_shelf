@@ -21,7 +21,7 @@ class FakeCoinRepository implements CoinRepository {
   );
 
   @override
-  Future<Page<CatalogCoin>> search(CoinQuery query) async {
+  Future<Page<CatalogCoin>> search(CoinQuery query, {int? userId}) async {
     lastQuery = query;
     return Page(
       items: [CatalogCoin.fromCoin(coin)],

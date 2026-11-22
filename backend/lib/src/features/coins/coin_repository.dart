@@ -1,11 +1,16 @@
 import 'package:postgres/postgres.dart';
 import 'package:shared/shared.dart';
 
+import 'coin_sql.dart';
+
 /// Read access to the coin catalogue.
 abstract class CoinRepository {
   /// Returns the page of coins matching [query] (filtered, sorted and
   /// paginated in the database).
-  Future<Page<CatalogCoin>> search(CoinQuery query);
+  ///
+  /// With [userId], every coin carries `ownedQuantity` (pieces in that user's
+  /// collection), computed in the same query.
+  Future<Page<CatalogCoin>> search(CoinQuery query, {int? userId});
 
   /// Returns the values available for filtering.
   Future<CatalogFilters> filters();
@@ -63,15 +68,6 @@ class PostgresCoinRepository implements CoinRepository {
     RETURNING (xmax = 0) AS inserted
   ''');
 
-  /// Column to sort by; the only dynamic part of the search SQL.
-  static const _sortColumns = {
-    CoinSortField.title: 'title',
-    CoinSortField.year: 'min_year',
-    CoinSortField.faceValue: 'face_value',
-    CoinSortField.weight: 'weight_g',
-    CoinSortField.diameter: 'diameter_mm',
-  };
-
   static const _selectColumns = '''
     id, numista_id, title, face_value::float8 AS face_value, currency,
     coin_type, series, min_year, max_year, composition, weight_g, diameter_mm,
@@ -80,65 +76,34 @@ class PostgresCoinRepository implements CoinRepository {
     reverse_thumbnail_url, image_credit, numista_url
   ''';
 
-  /// Builds the WHERE clause (fixed fragments, values as parameters).
-  static (String, Map<String, Object?>) _where(CoinQuery query) {
-    final conditions = <String>[];
-    final params = <String, Object?>{};
-    if (query.q != null) {
-      conditions.add('(title ILIKE @q OR series ILIKE @q)');
-      params['q'] = '%${_escapeLike(query.q!)}%';
-    }
-    if (query.type != null) {
-      conditions.add('coin_type = @type');
-      params['type'] = query.type!.value;
-    }
-    if (query.series != null) {
-      conditions.add('series = @series');
-      params['series'] = query.series;
-    }
-    if (query.composition != null) {
-      conditions.add('composition = @composition');
-      params['composition'] = query.composition;
-    }
-    if (query.faceValue != null) {
-      conditions.add('face_value = @face_value');
-      params['face_value'] = TypedValue(
-        Type.numeric,
-        query.faceValue.toString(),
-      );
-    }
-    // A coin matches a year range when its minting years overlap it.
-    if (query.minYear != null) {
-      conditions.add('COALESCE(max_year, min_year) >= @min_year');
-      params['min_year'] = query.minYear;
-    }
-    if (query.maxYear != null) {
-      conditions.add('min_year <= @max_year');
-      params['max_year'] = query.maxYear;
-    }
-    final where = conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')}';
-    return (where, params);
-  }
-
-  /// Escapes the LIKE wildcards (percent, underscore) and the backslash
-  /// escape character, so user text is matched literally by ILIKE.
-  static String _escapeLike(String text) =>
-      text.replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}');
-
   @override
-  Future<Page<CatalogCoin>> search(CoinQuery query) async {
-    final (where, params) = _where(query);
+  Future<Page<CatalogCoin>> search(CoinQuery query, {int? userId}) async {
+    final (where, params) = buildCoinWhere(query);
     final direction = query.order == SortOrder.asc ? 'ASC' : 'DESC';
-    final column = _sortColumns[query.sort]!;
+    final column = sortColumns[query.sort]!;
+    // One LEFT JOIN on a per-coin aggregate instead of a query per coin.
+    final owned = userId == null
+        ? ''
+        : '''LEFT JOIN (
+             SELECT coin_id, SUM(quantity)::int AS owned_quantity
+             FROM collection_items WHERE user_id = @user_id GROUP BY coin_id
+           ) o ON o.coin_id = coins.id''';
+    final ownedColumn = userId == null ? '' : ', o.owned_quantity';
     final rows = await _session.execute(
       Sql.named('''
-        SELECT $_selectColumns, COUNT(*) OVER() AS total_count
+        SELECT $catalogColumns$ownedColumn, COUNT(*) OVER() AS total_count
         FROM coins
+        $owned
         $where
         ORDER BY $column $direction NULLS LAST, id ASC
         LIMIT @limit OFFSET @offset
       '''),
-      parameters: {...params, 'limit': query.pageSize, 'offset': query.offset},
+      parameters: {
+        ...params,
+        'user_id': ?userId,
+        'limit': query.pageSize,
+        'offset': query.offset,
+      },
     );
     var total = rows.isEmpty
         ? 0
@@ -152,10 +117,7 @@ class PostgresCoinRepository implements CoinRepository {
       total = count.first[0] as int;
     }
     return Page(
-      items: [
-        for (final row in rows)
-          CatalogCoin.fromCoin(_coinFromMap(row.toColumnMap())),
-      ],
+      items: [for (final row in rows) catalogCoinFromMap(row.toColumnMap())],
       page: query.page,
       pageSize: query.pageSize,
       totalItems: total,

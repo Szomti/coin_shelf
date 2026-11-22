@@ -1,10 +1,8 @@
 import 'package:shelf/shelf.dart';
 
 import '../../core/http/api_exception.dart';
+import '../../core/http/request_context.dart';
 import 'token_service.dart';
-
-/// `request.context` key holding the authenticated user's id (`int`).
-const userIdContextKey = 'userId';
 
 /// Reads `Authorization: Bearer <jwt>` and, when the token is valid, stores
 /// the user id in the request context. Requests without a (valid) token pass
@@ -29,11 +27,11 @@ Middleware authMiddleware(TokenService tokens) =>
 /// Rejects requests without a valid token with 401.
 Middleware requireAuth() =>
     (inner) => (request) {
-      if (request.context[userIdContextKey] is! int) {
+      if (optionalUserId(request) == null) {
         throw const UnauthorizedException();
       }
       return inner(request);
     };
 
 /// The authenticated user's id; call only behind [requireAuth].
-int userIdOf(Request request) => request.context[userIdContextKey]! as int;
+int userIdOf(Request request) => optionalUserId(request)!;

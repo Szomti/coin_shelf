@@ -45,7 +45,7 @@ Legenda: ✅ spełnione · 🟡 częściowo · ❌ brak
 
 Kolumna **Gdzie / jak** wskazuje pliki, endpointy lub ekrany, które realizują dany punkt – tak, żeby dało się go szybko zweryfikować.
 
-**Podsumowanie:** 9 / 100 pkt spełnionych (stan na 2026-11-22)
+**Podsumowanie:** 24 / 100 pkt spełnionych (stan na 2026-11-22)
 
 ### Frontend (30 pkt)
 
@@ -68,15 +68,15 @@ Kolumna **Gdzie / jak** wskazuje pliki, endpointy lub ekrany, które realizują 
 
 | #   | Kryterium                                                        | Pkt | Status | Gdzie / jak |
 |-----|------------------------------------------------------------------|----:|:------:|-------------|
-| B1.1 | Logika biznesowa – poprawna realizacja głównych funkcjonalności | 3 | ❌ | |
-| B1.2 | Logika biznesowa – obsługa przypadków brzegowych                | 3 | 🟡 | Walidacja wspólna z frontendem (`shared/lib/src/validation/validators.dart`) zbierająca błędy wszystkich pól, 409 przy zajętym emailu (też przy wyścigu – unikalny indeks `lower(email)`), 400 przy złym JSON/typie pola, 413 przy za dużym body. Brakuje reguł kolekcji (data zakupu, 403/404) z E4 |
-| B2.1 | Zapytania – obsługa GET, POST, PUT, DELETE                      | 3 | ❌ | |
-| B2.2 | Zapytania – odpowiednie kody HTTP                               | 3 | 🟡 | `GET /coins` (200/400), `/coins/filters` (200), `/coins/{id}` (200/400/404), 413/404/500 w `core/http/middleware.dart`; testy `backend/test/app_test.dart`. Kody 201/204/401/403/409/429 dojdą w E3–E4 |
-| B3.1 | Baza danych – poprawne zapytania                                | 3 | 🟡 | Schemat + migracje: `backend/db/migrations/` (001, 004), `core/db/database.dart` (`migrate`); zapytania katalogu w `PostgresCoinRepository` (`features/coins/coin_repository.dart`). Zapytania katalogu sprawdzone na żywej bazie (1023 monety); brak jeszcze zapytań dla kolekcji |
+| B1.1 | Logika biznesowa – poprawna realizacja głównych funkcjonalności | 3 | 🟡 | Katalog z wyszukiwaniem/filtrami (`GET /coins`), kolekcja użytkownika: wpisy, widok z sumami i statystyki (`/me/collection*`, `features/collection/`), `ownedQuantity` i `myItems` w katalogu. Brakuje postępu serii (E5) |
+| B1.2 | Logika biznesowa – obsługa przypadków brzegowych                | 3 | ✅ | Walidacja wspólna z frontendem (`shared/lib/src/validation/validators.dart`) zbierająca błędy wszystkich pól; reguły w `CollectionService`: data nie z przyszłości i nie wcześniej niż `min_year` monety, 404 dla nieistniejącej monety/wpisu, 403 dla cudzego wpisu, 409 przy zajętym emailu (też przy wyścigu – unikalny indeks), 400 przy złym JSON/typie pola/`minYear > maxYear`, 413 przy za dużym body; testy `backend/test/collection_test.dart` |
+| B2.1 | Zapytania – obsługa GET, POST, PUT, DELETE                      | 3 | ✅ | `GET /coins*`, `GET /me/collection*`, `POST /me/collection/items`, `PUT` i `DELETE /me/collection/items/{id}`, `POST /auth/*` – `features/*/…_controller.dart`; sprawdzone na żywej bazie |
+| B2.2 | Zapytania – odpowiednie kody HTTP                               | 3 | ✅ | 200/201 (+`Location`)/204/400/401/403/404/409/413/429/500 – wyjątki w `core/http/api_exception.dart`, mapowanie w `errorHandler`; każdy kod pokryty testem w `backend/test/` (`app_test`, `auth_test`, `collection_test`) |
+| B3.1 | Baza danych – poprawne zapytania                                | 3 | ✅ | Migracje `backend/db/migrations/` (001–004), wyłącznie parametryzowane zapytania w `PostgresCoinRepository`, `PostgresUserRepository`, `PostgresCollectionRepository`; transakcje migracji; sprawdzone na żywej bazie |
 | B3.2 | Baza danych – efektywne zarządzanie połączeniami (np. pula)     | 3 | ✅ | Jedna pula `Pool` tworzona raz w `bin/server.dart` (`createPool`, `POSTGRES_POOL_SIZE`), zamykana przy SIGINT; sprawdzone na żywej bazie |
-| B4.1 | Bezpieczeństwo – uwierzytelnianie i autoryzacja                 | 3 | ✅ | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` (`features/auth/`); hasła bcrypt cost 12 (`password_hasher.dart`), JWT HS256 7 dni (`token_service.dart`), `authMiddleware` + `requireAuth` (401), limiter 5 prób/min na IP+email (`login_limiter.dart`, 429), jeden komunikat 401 dla złego emaila i hasła; testy `backend/test/auth_test.dart`, sprawdzone na żywej bazie. Sprawdzanie właściciela zasobu (403) dojdzie z kolekcją w E4 |
+| B4.1 | Bezpieczeństwo – uwierzytelnianie i autoryzacja                 | 3 | ✅ | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` (`features/auth/`); hasła bcrypt cost 12, JWT HS256 7 dni, `authMiddleware` + `requireAuth` (401), limiter 5 prób/min (429), 403 przy cudzym wpisie kolekcji (`CollectionService`); testy `auth_test.dart`, `collection_test.dart`, sprawdzone na żywej bazie |
 | B4.2 | Bezpieczeństwo – ochrona przed SQL Injection, XSS itp.          | 3 | 🟡 | `Sql.named` + whitelista kolumn sortowania i escapowanie `ILIKE` w `PostgresCoinRepository`; walidacja `CoinQuery` w `shared`; nagłówki bezpieczeństwa, CORS, limit body 64 KB w `core/http/middleware.dart`. Brak jeszcze auth/zapisu danych użytkownika |
-| B5.1 | Wydajność – efektywne przetwarzanie zapytań                     | 3 | 🟡 | Filtrowanie, sortowanie, paginacja i total (`COUNT(*) OVER()`) w jednym zapytaniu SQL; indeksy trigramowe w `004_search_indexes.sql`. Sprawdzone na żywej bazie; brak jeszcze agregatów kolekcji/serii |
+| B5.1 | Wydajność – efektywne przetwarzanie zapytań                     | 3 | ✅ | Filtrowanie, sortowanie, paginacja i total (`COUNT(*) OVER()`) w SQL; brak N+1: `ownedQuantity` przez jeden `LEFT JOIN` na agregat, sumy kolekcji jednym `GROUP BY`; indeksy `004_search_indexes.sql`, `003` (`user_id, coin_id`); sprawdzone na żywej bazie |
 | B5.2 | Wydajność – implementacja cachowania                            | 3 | ✅ | `TtlCache` (TTL + LRU) w `backend/lib/src/core/cache/ttl_cache.dart`; używany w `CoinService` (lista 5 min, szczegóły 5 min, `/coins/filters` 10 min); `Cache-Control` + `ETag` + 304 w `publicCache` (`core/http/middleware.dart`); testy `backend/test/cache_test.dart`; 304 sprawdzone na żywym serwerze |
 
 ### Dodatkowe kryteria (40 pkt)
@@ -100,7 +100,7 @@ Lista funkcjonalności, względem której oceniana jest kompletność (D2.1). Uz
 - [ ] Przeglądanie katalogu z wyszukiwaniem, filtrowaniem, sortowaniem i paginacją (`GET /coins`, `/coins/filters` – backend gotowy (E1), brak ekranu Catalog)
 - [ ] Szczegóły monety (`GET /coins/{id}` – backend gotowy (E1), brak ekranu Coin detail)
 - [ ] Rejestracja i logowanie (JWT, hasła bcrypt; `POST /auth/register`, `POST /auth/login`, `GET /auth/me` – backend gotowy (E3), brak ekranów)
-- [ ] Kolekcja użytkownika – dodawanie, edycja i usuwanie wpisów: ilość, data zdobycia, cena, notatka (`/me/collection/items`)
-- [ ] Przeglądanie własnej kolekcji z filtrami, sortowaniem i statystykami (`GET /me/collection`, `/me/collection/stats`)
+- [ ] Kolekcja użytkownika – dodawanie, edycja i usuwanie wpisów: ilość, data zdobycia, cena, notatka (`/me/collection/items` – backend gotowy (E4), brak ekranów)
+- [ ] Przeglądanie własnej kolekcji z filtrami, sortowaniem i statystykami (`GET /me/collection`, `/me/collection/stats` – backend gotowy (E4), brak ekranów)
 - [ ] Postęp serii (% posiadanych) z listą brakujących monet (`GET /me/series`, `/me/series/coins`)
 - [ ] Responsywny layout Material 3 (compact → extra-large: pasek / szyna nawigacyjna, układy feed i list-detail)

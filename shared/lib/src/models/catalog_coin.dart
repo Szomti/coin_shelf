@@ -18,10 +18,11 @@ class CatalogCoin {
     this.diameterMm,
     this.obverseThumbnailUrl,
     this.reverseThumbnailUrl,
+    this.ownedQuantity,
   });
 
   /// Builds the list entry from a full [coin] (which must have an id).
-  factory CatalogCoin.fromCoin(Coin coin) => CatalogCoin(
+  factory CatalogCoin.fromCoin(Coin coin, {int? ownedQuantity}) => CatalogCoin(
     id: coin.id!,
     title: coin.title,
     faceValue: coin.faceValue,
@@ -35,6 +36,7 @@ class CatalogCoin {
     diameterMm: coin.diameterMm,
     obverseThumbnailUrl: coin.obverseThumbnailUrl,
     reverseThumbnailUrl: coin.reverseThumbnailUrl,
+    ownedQuantity: ownedQuantity,
   );
 
   /// Parses the JSON produced by [toJson].
@@ -52,6 +54,7 @@ class CatalogCoin {
     diameterMm: (json['diameterMm'] as num?)?.toDouble(),
     obverseThumbnailUrl: json['obverseThumbnailUrl'] as String?,
     reverseThumbnailUrl: json['reverseThumbnailUrl'] as String?,
+    ownedQuantity: json['ownedQuantity'] as int?,
   );
 
   /// Database id.
@@ -93,6 +96,10 @@ class CatalogCoin {
   /// Small reverse picture.
   final String? reverseThumbnailUrl;
 
+  /// Pieces of this coin owned by the requesting user; `null` for anonymous
+  /// requests (the field is then absent from the JSON).
+  final int? ownedQuantity;
+
   /// Serializes the entry to JSON.
   Map<String, Object?> toJson() => {
     'id': id,
@@ -108,5 +115,6 @@ class CatalogCoin {
     'diameterMm': diameterMm,
     'obverseThumbnailUrl': obverseThumbnailUrl,
     'reverseThumbnailUrl': reverseThumbnailUrl,
+    'ownedQuantity': ?ownedQuantity,
   };
 }

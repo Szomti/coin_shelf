@@ -10,6 +10,8 @@ import 'package:backend/src/features/auth/token_service.dart';
 import 'package:backend/src/features/auth/user_repository.dart';
 import 'package:backend/src/features/coins/coin_repository.dart';
 import 'package:backend/src/features/coins/coin_service.dart';
+import 'package:backend/src/features/collection/collection_repository.dart';
+import 'package:backend/src/features/collection/collection_service.dart';
 import 'package:shelf/shelf_io.dart';
 
 void main(List<String> args) async {
@@ -29,9 +31,13 @@ void main(List<String> args) async {
         : 'Migrated (${applied.length}): ${applied.join(', ')}',
   );
 
+  final coins = PostgresCoinRepository(pool);
+  final collection = PostgresCollectionRepository(pool);
+
   final handler = buildHandler(
     AppDependencies(
-      coinService: CoinService(PostgresCoinRepository(pool)),
+      coinService: CoinService(coins, collection: collection),
+      collectionService: CollectionService(collection, coins),
       authService: AuthService(
         PostgresUserRepository(pool),
         const PasswordHasher(),

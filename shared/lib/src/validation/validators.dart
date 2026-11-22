@@ -58,3 +58,64 @@ String? validateDisplayName(String? value) {
   }
   return null;
 }
+
+/// Largest quantity of one collection entry.
+const maxQuantity = 9999;
+
+/// Largest price of one entry: 1 000 000 zł in grosze.
+const maxPriceMinor = 100000000;
+
+/// Longest note.
+const maxNotesLength = 500;
+
+/// Error for a quantity already parsed to a number (`null` = valid).
+String? quantityError(int? quantity) {
+  if (quantity == null) return 'Quantity is required.';
+  if (quantity < 1 || quantity > maxQuantity) {
+    return 'Quantity must be between 1 and $maxQuantity.';
+  }
+  return null;
+}
+
+/// Validates quantity typed in a form.
+String? validateQuantity(String? value) {
+  final text = value?.trim() ?? '';
+  if (text.isEmpty) return 'Quantity is required.';
+  final n = int.tryParse(text);
+  return n == null ? 'Enter a whole number.' : quantityError(n);
+}
+
+/// Error for a price in grosze (`null` = valid).
+String? priceMinorError(int? minor) =>
+    minor != null && (minor < 0 || minor > maxPriceMinor)
+    ? 'Price must be between 0 and ${maxPriceMinor ~/ 100} PLN.'
+    : null;
+
+/// Parses a price typed as `12`, `12.5` or `12,50` into grosze; `null` when
+/// the text is not a price with at most two decimal places.
+int? parsePriceToMinor(String text) {
+  final match = RegExp(r'^(\d{1,9})(?:[.,](\d{1,2}))?$')
+      .firstMatch(text.trim());
+  if (match == null) return null;
+  final zloty = int.parse(match[1]!);
+  final grosze = int.parse((match[2] ?? '').padRight(2, '0'));
+  return zloty * 100 + grosze;
+}
+
+/// Validates a price typed in a form (empty is allowed: the price is optional).
+String? validatePrice(String? value) {
+  final text = value?.trim() ?? '';
+  if (text.isEmpty) return null;
+  final minor = parsePriceToMinor(text);
+  if (minor == null) return 'Enter an amount like 12.50.';
+  return priceMinorError(minor);
+}
+
+/// Error for a note (`null` = valid or empty).
+String? notesError(String? notes) =>
+    notes != null && notes.length > maxNotesLength
+    ? 'Note must be at most $maxNotesLength characters.'
+    : null;
+
+/// Validates a note typed in a form.
+String? validateNotes(String? value) => notesError(value);

@@ -15,9 +15,21 @@ enum CoinSortField {
   weight('weight'),
 
   /// Diameter in millimetres.
-  diameter('diameter');
+  diameter('diameter'),
 
-  const CoinSortField(this.value);
+  /// Earliest acquisition day (collection only).
+  acquiredOn('acquiredOn', collectionOnly: true),
+
+  /// Total price paid (collection only).
+  pricePaid('pricePaid', collectionOnly: true),
+
+  /// Number of pieces owned (collection only).
+  quantity('quantity', collectionOnly: true);
+
+  const CoinSortField(this.value, {this.collectionOnly = false});
+
+  /// Whether the field makes sense only for `/me/collection`.
+  final bool collectionOnly;
 
   /// Value used in the `sort` query parameter.
   final String value;
@@ -65,8 +77,12 @@ class CoinQuery {
   });
 
   /// Parses and validates query [params]. Collects every problem and throws
-  /// one [CoinQueryException].
-  factory CoinQuery.fromQueryParameters(Map<String, String> params) {
+  /// one [CoinQueryException]. [collection] allows the collection-only sort
+  /// fields (`acquiredOn`, `pricePaid`, `quantity`).
+  factory CoinQuery.fromQueryParameters(
+    Map<String, String> params, {
+    bool collection = false,
+  }) {
     final errors = <String, String>{};
 
     String? text(String key) {
@@ -113,7 +129,9 @@ class CoinQuery {
     final sortText = text('sort');
     if (sortText != null) {
       final found = CoinSortField.values
-          .where((s) => s.value == sortText)
+          .where(
+            (s) => s.value == sortText && (collection || !s.collectionOnly),
+          )
           .firstOrNull;
       if (found == null) {
         errors['sort'] = 'Unknown sort field.';

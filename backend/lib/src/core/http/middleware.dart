@@ -6,6 +6,7 @@ import 'package:shelf/shelf.dart';
 
 import 'api_exception.dart';
 import 'json.dart';
+import 'request_context.dart';
 
 /// Turns exceptions into JSON error responses.
 ///
@@ -92,7 +93,10 @@ Middleware bodySizeLimit(int maxBytes) =>
 Middleware publicCache({int maxAgeSeconds = 300}) =>
     (inner) => (request) async {
       final response = await inner(request);
-      if (request.method != 'GET' || response.statusCode != 200) {
+      // Responses for signed-in users are personalised: never shared-cacheable.
+      if (request.method != 'GET' ||
+          response.statusCode != 200 ||
+          optionalUserId(request) != null) {
         return response;
       }
       final body = await response.readAsString();

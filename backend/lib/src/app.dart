@@ -9,6 +9,8 @@ import 'features/auth/auth_middleware.dart';
 import 'features/auth/auth_service.dart';
 import 'features/auth/token_service.dart';
 import 'features/coins/coin_controller.dart';
+import 'features/collection/collection_controller.dart';
+import 'features/collection/collection_service.dart';
 import 'features/coins/coin_service.dart';
 
 /// Largest accepted request body.
@@ -20,12 +22,16 @@ class AppDependencies {
   const AppDependencies({
     required this.coinService,
     required this.authService,
+    required this.collectionService,
     required this.tokenService,
     this.corsOrigin,
   });
 
   /// Catalogue logic.
   final CoinService coinService;
+
+  /// The signed-in user's collection.
+  final CollectionService collectionService;
 
   /// Registration and login logic.
   final AuthService authService;
@@ -50,6 +56,14 @@ Handler buildHandler(AppDependencies deps, {void Function(String)? log}) {
           ),
         )
         ..mount('/auth', AuthController(deps.authService).router.call)
+        ..mount(
+          '/me/collection',
+          const Pipeline()
+              .addMiddleware(requireAuth())
+              .addHandler(
+                CollectionController(deps.collectionService).router.call,
+              ),
+        )
         ..mount(
           '/coins',
           const Pipeline()
