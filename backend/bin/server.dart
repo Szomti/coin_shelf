@@ -52,6 +52,9 @@ void main(List<String> args) async {
         null || '' => null,
         final origin => origin,
       },
+      openApiSpec: await File.fromUri(
+        Platform.script.resolve('../openapi.yaml'),
+      ).readAsString(),
     ),
   );
 

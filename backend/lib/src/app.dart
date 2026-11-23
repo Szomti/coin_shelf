@@ -12,6 +12,7 @@ import 'features/coins/coin_controller.dart';
 import 'features/collection/collection_controller.dart';
 import 'features/collection/collection_service.dart';
 import 'features/coins/coin_service.dart';
+import 'features/docs/docs_controller.dart';
 import 'features/series/series_controller.dart';
 import 'features/series/series_service.dart';
 
@@ -28,6 +29,7 @@ class AppDependencies {
     required this.seriesService,
     required this.tokenService,
     this.corsOrigin,
+    this.openApiSpec,
   });
 
   /// Series progress of the signed-in user.
@@ -47,6 +49,10 @@ class AppDependencies {
 
   /// The single origin allowed by CORS (`CORS_ORIGIN`); `null` disables CORS.
   final String? corsOrigin;
+
+  /// OpenAPI document (YAML) served at `/openapi.yaml` and rendered at `/docs`;
+  /// `null` leaves both routes out.
+  final String? openApiSpec;
 }
 
 /// Builds the complete request handler: middleware pipeline plus routes.
@@ -82,6 +88,12 @@ Handler buildHandler(AppDependencies deps, {void Function(String)? log}) {
               .addMiddleware(publicCache())
               .addHandler(CoinController(deps.coinService).router.call),
         );
+  if (deps.openApiSpec case final spec?) {
+    final docs = DocsController(spec);
+    router
+      ..get(DocsController.specPath, docs.specification)
+      ..get(DocsController.docsPath, docs.page);
+  }
 
   return const Pipeline()
       .addMiddleware(logRequests(logger: log == null ? null : (m, _) => log(m)))

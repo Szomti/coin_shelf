@@ -1,0 +1,1445 @@
+openapi: 3.1.0
+
+info:
+  title: Coin Shelf API
+  version: 1.0.0
+  summary: Catalogue of Polish coins and personal coin collections.
+  description: |
+    REST API of **Coin Shelf**: a public catalogue of Polish coins (1995–today,
+    imported from Numista) and a private collection for every registered user,
+    with totals, statistics and series completion progress.
+
+    ## Conventions
+
+    - All bodies are JSON (`application/json; charset=utf-8`) with **camelCase**
+      field names. The shapes are the DTOs of the shared Dart package
+      (`shared/lib/src/models/`), used by both this server and the Flutter app.
+    - Dates are calendar days in `YYYY-MM-DD` format.
+    - Money is an integer amount in **minor units** (grosze, 1 PLN = 100) –
+      fields ending with `Minor` – so no floating point is involved.
+    - Lists that can grow are paginated: `page` (1-based) and `pageSize`
+      (1–100, default 24). A page past the end returns an empty `items` array
+      with the correct `totalPages`.
+
+    ## Authentication
+
+    `POST /auth/register` and `POST /auth/login` return a JWT (HS256, valid for
+    7 days). Send it as `Authorization: Bearer <token>`:
+
+    - `/me/*` and `GET /auth/me` **require** the token (401 without a valid one).
+    - Catalogue endpoints (`/coins*`) work without a token; with a valid token
+      they are personalised (`ownedQuantity`, `myItems`). An invalid token on a
+      public endpoint is ignored (the request is treated as anonymous).
+
+    In this page, click **Authorize** and paste the `token` from a register or
+    login response.
+
+    ## Errors
+
+    Every error has the same body, `ApiError`: a general `message` and – for
+    validation errors – `fieldErrors` mapping each invalid field or query
+    parameter to a message that can be shown next to the input. All invalid
+    fields are reported at once.
+
+    | Status | Meaning |
+    |---|---|
+    | 400 | Invalid JSON, missing field, wrong type or failed validation |
+    | 401 | Missing or invalid token, wrong email or password |
+    | 403 | The collection item belongs to another user |
+    | 404 | Unknown coin, item, series or route |
+    | 409 | Email already registered |
+    | 413 | Request body larger than 64 KB |
+    | 429 | Too many login attempts (5 per minute per IP and email) |
+    | 500 | Unexpected error (details only in the server log) |
+
+    ## Caching
+
+    Anonymous catalogue reads are cached in server memory (5–10 minutes) and
+    are sent with `Cache-Control: public, max-age=300` and an `ETag`; repeat the
+    request with `If-None-Match` to get `304 Not Modified`. Responses to
+    requests with a token and all `/me/*` and `/auth/*` responses carry
+    `Cache-Control: no-store`.
+
+    ## Security headers and CORS
+
+    Every response has `X-Content-Type-Options: nosniff`,
+    `Referrer-Policy: no-referrer` and `X-Frame-Options: DENY`. Cross-origin
+    calls are allowed only from the origin set in `CORS_ORIGIN`.
+
+servers:
+  - url: /
+    description: This server
+  - url: http://localhost:8080
+    description: Local development server
+
+tags:
+  - name: Auth
+    description: Registration, login and the signed-in user.
+  - name: Catalog
+    description: Public coin catalogue (personalised when a token is sent).
+  - name: Collection
+    description: The signed-in user's collection entries, totals and statistics.
+  - name: Series
+    description: Completion progress of coin series and their missing coins.
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      operationId: register
+      summary: Create an account
+      description: |
+        Creates an account and signs the user in. The password is stored only
+        as a bcrypt hash. Emails are unique case-insensitively.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              email: anna@example.com
+              password: secret123
+              displayName: Anna
+      responses:
+        '201':
+          description: Account created; the user is signed in.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+              example:
+                token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.signature
+                user:
+                  id: 1
+                  email: anna@example.com
+                  displayName: Anna
+        '400':
+          description: Invalid JSON or invalid fields.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                message: Validation failed
+                fieldErrors:
+                  email: Enter a valid email address.
+                  password: Password must contain a letter and a digit.
+        '409':
+          description: The email is already registered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                message: Email is already registered
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Sign in
+      description: |
+        Returns a new token for valid credentials. A wrong email and a wrong
+        password give the same 401 message, so the API does not reveal which
+        emails are registered. After 5 failed attempts within a minute for the
+        same IP address and email, further attempts get 429.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: anna@example.com
+              password: secret123
+      responses:
+        '200':
+          description: Signed in.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+              example:
+                token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.signature
+                user:
+                  id: 1
+                  email: anna@example.com
+                  displayName: Anna
+        '400':
+          description: Invalid JSON or a missing field.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                message: Validation failed
+                fieldErrors:
+                  password: Password is required.
+        '401':
+          description: Wrong email or password.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                message: Invalid email or password
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      operationId: getCurrentUser
+      summary: Get the signed-in user
+      description: Checks the session; 401 also when the account no longer exists.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The user the token belongs to.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                email: anna@example.com
+                displayName: Anna
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /coins:
+    get:
+      tags: [Catalog]
+      operationId: listCoins
+      summary: Search the catalogue
+      description: |
+        Paginated catalogue with full-text search (`q` in title and series),
+        filters and sorting. Filtering, sorting, pagination and the total are
+        computed in the database; ties are broken by id, so pages are stable.
+
+        With a valid token every coin the user owns also has `ownedQuantity`
+        (pieces in the collection); the field is absent for coins not owned.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Type'
+        - $ref: '#/components/parameters/Series'
+        - $ref: '#/components/parameters/Composition'
+        - $ref: '#/components/parameters/FaceValue'
+        - $ref: '#/components/parameters/MinYear'
+        - $ref: '#/components/parameters/MaxYear'
+        - name: sort
+          in: query
+          description: Sort field.
+          schema:
+            $ref: '#/components/schemas/CoinSortField'
+        - $ref: '#/components/parameters/Order'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: One page of coins.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PublicCache'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogCoinPage'
+              example:
+                items:
+                  - id: 7
+                    title: 2 Zlotys (Bolesław I the Brave)
+                    faceValue: 2
+                    currency: PLN
+                    coinType: circulating_commemorative
+                    series: Polish Kings and Princes
+                    minYear: 2001
+                    maxYear: null
+                    composition: Nordic gold
+                    weightGrams: 8.15
+                    diameterMm: 27
+                    obverseThumbnailUrl: https://en.numista.com/catalogue/photos/pologne/obverse-180.jpg
+                    reverseThumbnailUrl: https://en.numista.com/catalogue/photos/pologne/reverse-180.jpg
+                    ownedQuantity: 2
+                page: 1
+                pageSize: 24
+                totalItems: 1
+                totalPages: 1
+        '304':
+          $ref: '#/components/responses/NotModified'
+        '400':
+          $ref: '#/components/responses/InvalidQuery'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /coins/filters:
+    get:
+      tags: [Catalog]
+      operationId: getCatalogFilters
+      summary: Get values for the catalogue filters
+      description: Distinct types, series, compositions, face values and the year range of the catalogue, e.g. to fill dropdowns.
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Available filter values.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PublicCache'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogFilters'
+              example:
+                types: [standard, circulating_commemorative, collector]
+                series: [Animals of the World, Polish Kings and Princes]
+                compositions: [Gold, Nordic gold, Silver]
+                faceValues: [0.01, 0.02, 0.05, 1, 2, 5, 10, 20]
+                minYear: 1995
+                maxYear: 2026
+        '304':
+          $ref: '#/components/responses/NotModified'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /coins/{id}:
+    get:
+      tags: [Catalog]
+      operationId: getCoin
+      summary: Get one coin
+      description: |
+        Full description of a coin, including both sides and picture credits.
+        With a valid token the response also has `myItems`: the user's
+        collection entries of this coin.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Coin id.
+          schema:
+            type: integer
+            minimum: 1
+          example: 7
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: The coin.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PublicCache'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoinDetail'
+              example:
+                id: 7
+                numistaId: 1234
+                title: 2 Zlotys (Bolesław I the Brave)
+                faceValue: 2
+                currency: PLN
+                coinType: circulating_commemorative
+                series: Polish Kings and Princes
+                minYear: 2001
+                maxYear: null
+                composition: Nordic gold
+                weightGrams: 8.15
+                diameterMm: 27
+                thicknessMm: 1.8
+                obverseDescription: Eagle, the coat of arms of Poland, with the denomination.
+                reverseDescription: Bust of the king holding a spear.
+                obverseImageUrl: https://en.numista.com/catalogue/photos/pologne/obverse.jpg
+                reverseImageUrl: https://en.numista.com/catalogue/photos/pologne/reverse.jpg
+                obverseThumbnailUrl: https://en.numista.com/catalogue/photos/pologne/obverse-180.jpg
+                reverseThumbnailUrl: https://en.numista.com/catalogue/photos/pologne/reverse-180.jpg
+                imageCredit: Photos by a Numista member (CC BY-NC)
+                numistaUrl: https://en.numista.com/catalogue/pieces1234.html
+                myItems:
+                  - id: 15
+                    coinId: 7
+                    quantity: 2
+                    acquiredOn: '2024-05-18'
+                    pricePaidMinor: 1250
+                    currency: PLN
+                    notes: Found in change.
+        '304':
+          $ref: '#/components/responses/NotModified'
+        '400':
+          description: The id is not a whole number.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                message: Validation failed
+                fieldErrors:
+                  id: Must be a whole number.
+        '404':
+          description: There is no coin with this id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                message: Coin not found
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /me/collection:
+    get:
+      tags: [Collection]
+      operationId: listCollection
+      summary: Browse my collection
+      description: |
+        The user's coins, one entry per coin with totals over all of its
+        collection items. Accepts the same search, filter and pagination
+        parameters as `GET /coins`, plus the collection-only sort fields
+        `acquiredOn` (earliest acquisition), `pricePaid` (total spent) and
+        `quantity` (pieces owned).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Type'
+        - $ref: '#/components/parameters/Series'
+        - $ref: '#/components/parameters/Composition'
+        - $ref: '#/components/parameters/FaceValue'
+        - $ref: '#/components/parameters/MinYear'
+        - $ref: '#/components/parameters/MaxYear'
+        - name: sort
+          in: query
+          description: Sort field (catalogue fields plus collection-only ones).
+          schema:
+            $ref: '#/components/schemas/CollectionSortField'
+        - $ref: '#/components/parameters/Order'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: One page of owned coins.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionEntryPage'
+              example:
+                items:
+                  - coin:
+                      id: 7
+                      title: 2 Zlotys (Bolesław I the Brave)
+                      faceValue: 2
+                      currency: PLN
+                      coinType: circulating_commemorative
+                      series: Polish Kings and Princes
+                      minYear: 2001
+                      maxYear: null
+                      composition: Nordic gold
+                      weightGrams: 8.15
+                      diameterMm: 27
+                      obverseThumbnailUrl: null
+                      reverseThumbnailUrl: null
+                    totalQuantity: 3
+                    totalSpentMinor: 2250
+                    earliestAcquiredOn: '2023-11-02'
+                page: 1
+                pageSize: 24
+                totalItems: 1
+                totalPages: 1
+        '400':
+          $ref: '#/components/responses/InvalidQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /me/collection/stats:
+    get:
+      tags: [Collection]
+      operationId: getCollectionStats
+      summary: Get collection statistics
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Summary numbers of the user's collection.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionStats'
+              example:
+                uniqueCoins: 42
+                totalQuantity: 57
+                totalSpentMinor: 183450
+                completedSeries: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /me/collection/items:
+    get:
+      tags: [Collection]
+      operationId: listCollectionItems
+      summary: List my collection items
+      description: All collection items (purchases or finds) of the user, optionally only those of one coin.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: coinId
+          in: query
+          description: Only items of this coin.
+          schema:
+            type: integer
+          example: 7
+      responses:
+        '200':
+          description: The items.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CollectionItem'
+              example:
+                - id: 15
+                  coinId: 7
+                  quantity: 2
+                  acquiredOn: '2024-05-18'
+                  pricePaidMinor: 1250
+                  currency: PLN
+                  notes: Found in change.
+                - id: 16
+                  coinId: 7
+                  quantity: 1
+                  acquiredOn: null
+                  pricePaidMinor: null
+                  currency: PLN
+                  notes: null
+        '400':
+          description: '`coinId` is not a whole number.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                message: Validation failed
+                fieldErrors:
+                  coinId: Must be a whole number.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Collection]
+      operationId: createCollectionItem
+      summary: Add a collection item
+      description: |
+        Adds a purchase or a find of a coin. The same coin may have several
+        items (e.g. bought on different days for different prices).
+        `acquiredOn` must not be in the future nor earlier than the first
+        minting year of the coin.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CollectionItemRequest'
+            example:
+              coinId: 7
+              quantity: 2
+              acquiredOn: '2024-05-18'
+              pricePaidMinor: 1250
+              notes: Found in change.
+      responses:
+        '201':
+          description: Item created.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionItem'
+              example:
+                id: 15
+                coinId: 7
+                quantity: 2
+                acquiredOn: '2024-05-18'
+                pricePaidMinor: 1250
+                currency: PLN
+                notes: Found in change.
+        '400':
+          $ref: '#/components/responses/InvalidItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: The coin does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                message: Coin not found
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /me/collection/items/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Collection item id.
+        schema:
+          type: integer
+          minimum: 1
+        example: 15
+    put:
+      tags: [Collection]
+      operationId: updateCollectionItem
+      summary: Replace a collection item
+      description: Replaces all fields of the item (same rules as when adding). Only the owner may change it.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CollectionItemRequest'
+            example:
+              coinId: 7
+              quantity: 3
+              acquiredOn: '2024-05-18'
+              pricePaidMinor: 1500
+              notes: null
+      responses:
+        '200':
+          description: The updated item.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionItem'
+              example:
+                id: 15
+                coinId: 7
+                quantity: 3
+                acquiredOn: '2024-05-18'
+                pricePaidMinor: 1500
+                currency: PLN
+                notes: null
+        '400':
+          $ref: '#/components/responses/InvalidItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The item (or the new coin) does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                message: Collection item not found
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Collection]
+      operationId: deleteCollectionItem
+      summary: Delete a collection item
+      description: Only the owner may delete it.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+        '400':
+          description: The id is not a whole number.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                message: Validation failed
+                fieldErrors:
+                  id: Must be a whole number.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The item does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                message: Collection item not found
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /me/series:
+    get:
+      tags: [Series]
+      operationId: listSeriesProgress
+      summary: Get progress of coin series
+      description: |
+        How many different coins of each series the user owns. Computed with one
+        grouped query. By default only series with at least one owned coin are
+        listed, most complete first.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Q'
+        - name: sort
+          in: query
+          description: '`progress` – most complete first; `name` – alphabetical.'
+          schema:
+            type: string
+            enum: [progress, name]
+            default: progress
+        - name: scope
+          in: query
+          description: '`owned` – series with at least one owned coin; `all` – every series.'
+          schema:
+            type: string
+            enum: [owned, all]
+            default: owned
+      responses:
+        '200':
+          description: Progress per series.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SeriesProgress'
+              example:
+                - name: Polish Kings and Princes
+                  totalCoins: 12
+                  ownedCoins: 7
+                  percent: 58
+                - name: Animals of the World
+                  totalCoins: 44
+                  ownedCoins: 3
+                  percent: 6
+        '400':
+          $ref: '#/components/responses/InvalidQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /me/series/coins:
+    get:
+      tags: [Series]
+      operationId: listSeriesCoins
+      summary: List coins of a series
+      description: |
+        Coins of one series, by default the ones the user is still missing.
+        The series name is a query parameter, not a path segment, because it
+        may contain `/`. Owned coins have `ownedQuantity`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: name
+          in: query
+          required: true
+          description: Exact series name.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+          example: Polish Kings and Princes
+        - name: status
+          in: query
+          description: Which coins of the series to list.
+          schema:
+            type: string
+            enum: [missing, owned, all]
+            default: missing
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: One page of coins of the series.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogCoinPage'
+              example:
+                items:
+                  - id: 9
+                    title: 2 Zlotys (Mieszko I)
+                    faceValue: 2
+                    currency: PLN
+                    coinType: circulating_commemorative
+                    series: Polish Kings and Princes
+                    minYear: 2005
+                    maxYear: null
+                    composition: Nordic gold
+                    weightGrams: 8.15
+                    diameterMm: 27
+                    obverseThumbnailUrl: null
+                    reverseThumbnailUrl: null
+                page: 1
+                pageSize: 24
+                totalItems: 5
+                totalPages: 1
+        '400':
+          description: Missing `name` or an invalid parameter.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                message: Invalid query parameters
+                fieldErrors:
+                  name: Series name is required.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: There is no series with this name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                message: Series not found
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token from `POST /auth/register` or `POST /auth/login` (HS256, `sub` = user id, valid for 7 days).
+
+  parameters:
+    Q:
+      name: q
+      in: query
+      description: Text searched (case-insensitively) in the title and the series name.
+      schema:
+        type: string
+        maxLength: 100
+      example: king
+    Type:
+      name: type
+      in: query
+      description: Only coins of this type.
+      schema:
+        $ref: '#/components/schemas/CoinType'
+    Series:
+      name: series
+      in: query
+      description: Only coins of this series (exact name, see `GET /coins/filters`).
+      schema:
+        type: string
+    Composition:
+      name: composition
+      in: query
+      description: Only coins of this composition (exact name, see `GET /coins/filters`).
+      schema:
+        type: string
+    FaceValue:
+      name: faceValue
+      in: query
+      description: Only coins with this nominal value.
+      schema:
+        type: number
+      example: 2
+    MinYear:
+      name: minYear
+      in: query
+      description: Only coins minted in or after this year. Must not be greater than `maxYear`.
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 9999
+    MaxYear:
+      name: maxYear
+      in: query
+      description: Only coins minted in or before this year.
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 9999
+    Order:
+      name: order
+      in: query
+      description: Sort direction.
+      schema:
+        type: string
+        enum: [asc, desc]
+        default: asc
+    Page:
+      name: page
+      in: query
+      description: 1-based page number.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: pageSize
+      in: query
+      description: Items per page.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 24
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      description: '`ETag` of a previous response; when it still matches, the server answers 304 without a body.'
+      schema:
+        type: string
+
+  headers:
+    NoStore:
+      description: '`no-store` – personal data, never cached.'
+      schema:
+        type: string
+        example: no-store
+    PublicCache:
+      description: '`public, max-age=300` for anonymous requests; `no-store` when a valid token was sent.'
+      schema:
+        type: string
+        example: public, max-age=300
+    ETag:
+      description: Hash of the body (anonymous requests only); send it back in `If-None-Match`.
+      schema:
+        type: string
+        example: '"3f7a1c09d2b84e6f9a0c5d7e1b2a4c6d"'
+    Location:
+      description: Path of the created resource.
+      schema:
+        type: string
+        example: /me/collection/items/15
+
+  responses:
+    NotModified:
+      description: The cached copy (matching `If-None-Match`) is still valid; no body.
+      headers:
+        ETag:
+          $ref: '#/components/headers/ETag'
+        Cache-Control:
+          $ref: '#/components/headers/PublicCache'
+    InvalidQuery:
+      description: An invalid query parameter (all of them are reported in `fieldErrors`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            message: Invalid query parameters
+            fieldErrors:
+              sort: Unknown sort field.
+              minYear: Must not be greater than maxYear.
+    InvalidItem:
+      description: Invalid JSON, a field of the wrong type or a failed validation rule.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            message: Validation failed
+            fieldErrors:
+              quantity: Quantity must be between 1 and 9999.
+              acquiredOn: Must be a date (YYYY-MM-DD).
+    Unauthorized:
+      description: Missing, invalid or expired token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            message: Authentication required
+    Forbidden:
+      description: The item belongs to another user.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            message: This item belongs to another user
+    PayloadTooLarge:
+      description: The request body is larger than 64 KB.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            message: Request body too large
+    TooManyRequests:
+      description: Too many failed login attempts; wait a minute.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            message: Too many requests, try again later
+    InternalError:
+      description: Unexpected server error; details are only written to the server log.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            message: Internal server error
+
+  schemas:
+    ApiError:
+      type: object
+      description: Body of every error response.
+      required: [message]
+      properties:
+        message:
+          type: string
+          description: Human readable description of what went wrong.
+          example: Validation failed
+        fieldErrors:
+          type: object
+          description: Field or query parameter name → message. Present only for validation errors.
+          additionalProperties:
+            type: string
+          example:
+            email: Enter a valid email address.
+
+    User:
+      type: object
+      description: Public data of a registered user (never contains the password hash).
+      required: [id, email, displayName]
+      properties:
+        id:
+          type: integer
+          example: 1
+        email:
+          type: string
+          format: email
+          example: anna@example.com
+        displayName:
+          type: string
+          example: Anna
+
+    RegisterRequest:
+      type: object
+      required: [email, password, displayName]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: Unique (case-insensitively).
+        password:
+          type: string
+          format: password
+          minLength: 8
+          description: At least 8 characters with a letter and a digit, at most 72 bytes in UTF-8.
+        displayName:
+          type: string
+          minLength: 2
+          maxLength: 40
+          description: Name shown in the app (trimmed).
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+
+    AuthResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+          description: 'JWT to send as `Authorization: Bearer <token>` (valid for 7 days).'
+        user:
+          $ref: '#/components/schemas/User'
+
+    CoinType:
+      type: string
+      description: |
+        Kind of a coin:
+        `standard` – regular circulation coins;
+        `circulating_commemorative` – commemorative coins released into circulation;
+        `collector` – silver and gold coins sold by the central bank;
+        `local` – tokens issued by towns or companies;
+        `other` – anything else.
+      enum: [standard, circulating_commemorative, collector, local, other]
+
+    CoinSortField:
+      type: string
+      description: Catalogue sort field (`year` = first minting year).
+      enum: [title, year, faceValue, weight, diameter]
+      default: title
+
+    CollectionSortField:
+      type: string
+      description: |
+        Catalogue sort fields plus `acquiredOn` (earliest acquisition day),
+        `pricePaid` (total spent) and `quantity` (pieces owned).
+      enum: [title, year, faceValue, weight, diameter, acquiredOn, pricePaid, quantity]
+      default: title
+
+    CatalogCoin:
+      type: object
+      description: Compact coin used in lists.
+      required: [id, title, faceValue, currency, coinType, series, minYear, maxYear, composition, weightGrams, diameterMm, obverseThumbnailUrl, reverseThumbnailUrl]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        faceValue:
+          type: number
+          description: Nominal value in `currency`.
+        currency:
+          type: string
+          description: ISO 4217 code.
+          example: PLN
+        coinType:
+          $ref: '#/components/schemas/CoinType'
+        series:
+          type: [string, 'null']
+        minYear:
+          type: integer
+          description: First minting year.
+        maxYear:
+          type: [integer, 'null']
+          description: Last minting year; `null` when unknown or still minted.
+        composition:
+          type: [string, 'null']
+        weightGrams:
+          type: [number, 'null']
+        diameterMm:
+          type: [number, 'null']
+        obverseThumbnailUrl:
+          type: [string, 'null']
+          format: uri
+        reverseThumbnailUrl:
+          type: [string, 'null']
+          format: uri
+        ownedQuantity:
+          type: integer
+          minimum: 0
+          description: Pieces owned by the requesting user. Present only for requests with a valid token and only for owned coins.
+
+    Coin:
+      type: object
+      description: Full coin data.
+      required: [id, numistaId, title, faceValue, currency, coinType, series, minYear, maxYear, composition, weightGrams, diameterMm, thicknessMm, obverseDescription, reverseDescription, obverseImageUrl, reverseImageUrl, obverseThumbnailUrl, reverseThumbnailUrl, imageCredit, numistaUrl]
+      properties:
+        id:
+          type: integer
+        numistaId:
+          type: [integer, 'null']
+          description: Id of the type in the Numista catalogue.
+        title:
+          type: string
+        faceValue:
+          type: number
+        currency:
+          type: string
+          example: PLN
+        coinType:
+          $ref: '#/components/schemas/CoinType'
+        series:
+          type: [string, 'null']
+        minYear:
+          type: integer
+        maxYear:
+          type: [integer, 'null']
+        composition:
+          type: [string, 'null']
+        weightGrams:
+          type: [number, 'null']
+        diameterMm:
+          type: [number, 'null']
+        thicknessMm:
+          type: [number, 'null']
+        obverseDescription:
+          type: [string, 'null']
+          description: Plain text (no HTML).
+        reverseDescription:
+          type: [string, 'null']
+          description: Plain text (no HTML).
+        obverseImageUrl:
+          type: [string, 'null']
+          format: uri
+        reverseImageUrl:
+          type: [string, 'null']
+          format: uri
+        obverseThumbnailUrl:
+          type: [string, 'null']
+          format: uri
+        reverseThumbnailUrl:
+          type: [string, 'null']
+          format: uri
+        imageCredit:
+          type: [string, 'null']
+          description: Author and license of the pictures; show it next to them.
+        numistaUrl:
+          type: [string, 'null']
+          format: uri
+
+    CoinDetail:
+      description: All fields of `Coin`, plus `myItems` for requests with a valid token.
+      allOf:
+        - $ref: '#/components/schemas/Coin'
+        - type: object
+          properties:
+            myItems:
+              type: array
+              description: The requesting user's collection items of this coin. Present only for requests with a valid token.
+              items:
+                $ref: '#/components/schemas/CollectionItem'
+
+    CatalogFilters:
+      type: object
+      required: [types, series, compositions, faceValues, minYear, maxYear]
+      properties:
+        types:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoinType'
+        series:
+          type: array
+          description: Sorted alphabetically.
+          items:
+            type: string
+        compositions:
+          type: array
+          description: Sorted alphabetically.
+          items:
+            type: string
+        faceValues:
+          type: array
+          description: Ascending.
+          items:
+            type: number
+        minYear:
+          type: [integer, 'null']
+          description: Earliest minting year (`null` for an empty catalogue).
+        maxYear:
+          type: [integer, 'null']
+          description: Latest minting year (`null` for an empty catalogue).
+
+    PageInfo:
+      type: object
+      required: [page, pageSize, totalItems, totalPages]
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalItems:
+          type: integer
+          minimum: 0
+          description: Matching items across all pages.
+        totalPages:
+          type: integer
+          minimum: 0
+          description: '`ceil(totalItems / pageSize)`; 0 when nothing matches.'
+
+    CatalogCoinPage:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/CatalogCoin'
+
+    CollectionEntryPage:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/CollectionEntry'
+
+    CollectionItem:
+      type: object
+      description: One purchase or find of a coin in the user's collection.
+      required: [id, coinId, quantity, acquiredOn, pricePaidMinor, currency, notes]
+      properties:
+        id:
+          type: integer
+        coinId:
+          type: integer
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 9999
+        acquiredOn:
+          type: [string, 'null']
+          format: date
+        pricePaidMinor:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 100000000
+          description: Total price of the item in grosze.
+        currency:
+          type: string
+          example: PLN
+        notes:
+          type: [string, 'null']
+          maxLength: 500
+          description: Plain text (shown as text, never as HTML).
+
+    CollectionItemRequest:
+      type: object
+      description: Body of adding or replacing a collection item. Optional fields may be omitted or `null`.
+      required: [coinId, quantity]
+      properties:
+        coinId:
+          type: integer
+          description: Must exist in the catalogue (404 otherwise).
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 9999
+        acquiredOn:
+          type: [string, 'null']
+          format: date
+          description: Not in the future and not before the first minting year of the coin.
+        pricePaidMinor:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 100000000
+          description: Total price in grosze (0 – 1 000 000 PLN).
+        notes:
+          type: [string, 'null']
+          maxLength: 500
+
+    CollectionEntry:
+      type: object
+      description: A coin of the collection with totals over all of its items.
+      required: [coin, totalQuantity, totalSpentMinor, earliestAcquiredOn]
+      properties:
+        coin:
+          $ref: '#/components/schemas/CatalogCoin'
+        totalQuantity:
+          type: integer
+          minimum: 1
+        totalSpentMinor:
+          type: integer
+          minimum: 0
+          description: Sum of item prices in grosze (items without a price count as 0).
+        earliestAcquiredOn:
+          type: [string, 'null']
+          format: date
+
+    CollectionStats:
+      type: object
+      required: [uniqueCoins, totalQuantity, totalSpentMinor, completedSeries]
+      properties:
+        uniqueCoins:
+          type: integer
+          description: Different coins owned.
+        totalQuantity:
+          type: integer
+          description: Pieces owned.
+        totalSpentMinor:
+          type: integer
+          description: Money spent, in grosze.
+        completedSeries:
+          type: integer
+          description: Series of which the user owns every coin.
+
+    SeriesProgress:
+      type: object
+      required: [name, totalCoins, ownedCoins, percent]
+      properties:
+        name:
+          type: string
+        totalCoins:
+          type: integer
+        ownedCoins:
+          type: integer
+          description: Different coins of the series the user owns.
+        percent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Completion in whole percent, rounded down (100 = complete).
