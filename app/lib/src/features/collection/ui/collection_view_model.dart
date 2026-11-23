@@ -4,6 +4,7 @@ import 'package:shared/shared.dart';
 import '../../../core/auth/session_controller.dart';
 import '../../catalog/ui/catalog_view_model.dart';
 import '../../coin_detail/ui/coin_detail_view_model.dart';
+import '../../series/ui/series_view_model.dart';
 import '../data/collection_repository.dart';
 
 /// One page of the user's collection for a [CoinQuery].
@@ -69,6 +70,9 @@ class CollectionActions {
       ..invalidate(coinDetailProvider)
       ..invalidate(catalogPageProvider)
       ..invalidate(collectionPageProvider)
-      ..invalidate(collectionStatsProvider);
+      ..invalidate(collectionStatsProvider)
+      ..invalidate(seriesListProvider)
+      ..invalidate(allSeriesProvider)
+      ..invalidate(seriesCoinsProvider);
   }
 }

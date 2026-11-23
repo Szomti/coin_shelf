@@ -100,6 +100,10 @@ class FakeBackend {
         CoinDetail(coin, myItems: signedIn ? itemsOf(id) : null).toJson(),
       );
     }
+    if (path == '/me/series') return _seriesList(request.url.queryParameters);
+    if (path == '/me/series/coins') {
+      return _seriesCoins(request.url.queryParameters);
+    }
     if (path == '/me/collection') {
       final entries = [
         for (final c in coins)
@@ -129,6 +133,76 @@ class FakeBackend {
     }
     if (path.startsWith('/me/collection/items')) return _writeItem(request);
     return jsonResponse({'message': 'Not found'}, 404);
+  }
+
+  List<Coin> _coinsOfSeries(String name) => [
+    for (final c in coins)
+      if (c.series == name) c,
+  ];
+
+  http.Response _seriesList(Map<String, String> params) {
+    final names = {
+      for (final c in coins)
+        if (c.series != null) c.series!,
+    };
+    var list = [
+      for (final name in names)
+        SeriesProgress(
+          name: name,
+          totalCoins: _coinsOfSeries(name).length,
+          ownedCoins: _coinsOfSeries(name)
+              .where((c) => _owned(c.id!) > 0)
+              .length,
+        ),
+    ];
+    final q = params['q']?.toLowerCase();
+    if (q != null) {
+      list = [
+        for (final s in list)
+          if (s.name.toLowerCase().contains(q)) s,
+      ];
+    }
+    if ((params['scope'] ?? 'owned') == 'owned') {
+      list = [
+        for (final s in list)
+          if (s.ownedCoins > 0) s,
+      ];
+    }
+    if (params['sort'] == 'name') {
+      list.sort((a, b) => a.name.compareTo(b.name));
+    } else {
+      list.sort((a, b) {
+        final byPercent = b.percent.compareTo(a.percent);
+        return byPercent != 0 ? byPercent : a.name.compareTo(b.name);
+      });
+    }
+    return jsonResponse([for (final s in list) s.toJson()]);
+  }
+
+  http.Response _seriesCoins(Map<String, String> params) {
+    final name = params['name'];
+    if (name == null) return jsonResponse({'message': 'name is required'}, 400);
+    final inSeries = _coinsOfSeries(name);
+    if (inSeries.isEmpty) return jsonResponse({'message': 'Not found'}, 404);
+    final status = params['status'] ?? 'missing';
+    final filtered = [
+      for (final c in inSeries)
+        if (status == 'all' || (status == 'owned') == (_owned(c.id!) > 0)) c,
+    ];
+    final page = int.parse(params['page'] ?? '1');
+    final size = int.parse(params['pageSize'] ?? '24');
+    final slice = filtered.skip((page - 1) * size).take(size);
+    return jsonResponse(
+      pageJson(
+        [
+          for (final c in slice)
+            CatalogCoin.fromCoin(c, ownedQuantity: _owned(c.id!)),
+        ],
+        page: page,
+        pageSize: size,
+        total: filtered.length,
+      ),
+    );
   }
 
   CollectionEntry _entry(Coin coin) {

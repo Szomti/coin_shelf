@@ -5,6 +5,8 @@ import 'package:shared/shared.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/auth/session_controller.dart';
+import '../../series/ui/series_url_state.dart';
 import '../../../core/ui/async_states.dart';
 import '../../../core/ui/coin_image.dart';
 import '../../../core/ui/coin_query_url.dart';
@@ -217,15 +219,16 @@ class _Pictures extends StatelessWidget {
 }
 
 /// Facts, descriptions and the collection section.
-class _Info extends StatelessWidget {
+class _Info extends ConsumerWidget {
   const _Info({required this.detail});
 
   final CoinDetail detail;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final coin = detail.coin;
+    final signedIn = ref.watch(sessionProvider) != null;
 
     Widget heading(String text) => Padding(
       padding: const EdgeInsets.only(top: Spacing.xl, bottom: Spacing.sm),
@@ -244,8 +247,12 @@ class _Info extends StatelessWidget {
           _Fact(
             'Series',
             coin.series!,
+            // Signed-in users get their progress in the series; guests, who
+            // have none, get the catalogue filtered by the series.
             onTap: () => context.go(
-              coinQueryLocation('/', CoinQuery(series: coin.series)),
+              signedIn
+                  ? SeriesUrlState(name: coin.series).location
+                  : coinQueryLocation('/', CoinQuery(series: coin.series)),
             ),
           ),
         if (coin.composition != null) _Fact('Composition', coin.composition!),

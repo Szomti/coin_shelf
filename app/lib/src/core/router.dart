@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show BuildContext, Page;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -8,7 +9,8 @@ import '../features/auth/ui/register_screen.dart';
 import '../features/catalog/ui/catalog_screen.dart';
 import '../features/coin_detail/ui/coin_detail_screen.dart';
 import '../features/collection/ui/collection_screen.dart';
-import '../features/series/ui/series_list_screen.dart';
+import '../features/series/ui/series_screen.dart';
+import '../features/series/ui/series_url_state.dart';
 import 'auth/session_controller.dart';
 import 'ui/app_shell.dart';
 
@@ -66,10 +68,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(
-                path: '/series',
-                builder: (context, state) => const SeriesListScreen(),
-              ),
+              // The list and a series share one page key, so moving between
+              // them updates the same screen (scroll position, search text).
+              GoRoute(path: '/series', pageBuilder: _seriesPage),
+              GoRoute(path: '/series/detail', pageBuilder: _seriesPage),
             ],
           ),
           StatefulShellBranch(
@@ -100,6 +102,14 @@ final routerProvider = Provider<GoRouter>((ref) {
   });
   return router;
 });
+
+Page<void> _seriesPage(BuildContext context, GoRouterState state) =>
+    NoTransitionPage<void>(
+      key: const ValueKey('series'),
+      child: SeriesScreen(
+        state: SeriesUrlState.fromParameters(state.uri.queryParameters),
+      ),
+    );
 
 /// Returns the path to redirect to for [location], or `null` to stay.
 ///

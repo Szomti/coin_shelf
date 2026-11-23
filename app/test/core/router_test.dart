@@ -99,7 +99,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Series'), findsNWidgets(2));
+      expect(find.byType(SearchBar), findsOneWidget, reason: 'series screen');
 
       await app.container.read(sessionProvider.notifier).signOut();
       await tester.pumpAndSettle();
