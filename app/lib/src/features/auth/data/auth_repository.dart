@@ -6,7 +6,7 @@ import '../../../core/api/api_providers.dart';
 
 /// Calls the auth endpoints (`/auth/*`).
 class AuthRepository {
-  /// Creates a repository over [api].
+  /// Creates a repository that sends its requests through the given client.
   AuthRepository(this._api);
 
   final ApiClient _api;

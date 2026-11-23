@@ -6,7 +6,7 @@ import '../../../core/api/api_providers.dart';
 
 /// Reads series completion progress (`/me/series*`).
 class SeriesRepository {
-  /// Creates a repository over [api].
+  /// Creates a repository that sends its requests through the given client.
   SeriesRepository(this._api);
 
   final ApiClient _api;

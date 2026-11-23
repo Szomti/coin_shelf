@@ -14,6 +14,7 @@ import 'filter_panel.dart';
 import 'formatters.dart';
 import 'layout_tokens.dart';
 import 'paginator.dart';
+import 'search_shortcuts.dart';
 import 'side_sheet.dart';
 
 /// One entry of the sort menu.
@@ -136,8 +137,13 @@ class _CoinBrowserState extends State<CoinBrowser> {
   static const _searchDelay = Duration(milliseconds: 300);
 
   late final TextEditingController _search;
+  final FocusNode _searchFocus = FocusNode(debugLabel: 'coin search');
   final ScrollController _scroll = ScrollController();
+  // Lets the results keep their scroll position when a resize moves them
+  // between the one-pane and the two-pane layout.
+  final GlobalKey _resultsKey = GlobalKey();
   late final ValueNotifier<CoinQuery> _query;
+  SearchFocusRegistry? _registry;
   Timer? _debounce;
   String? _lastEmittedSearch;
 
@@ -146,6 +152,7 @@ class _CoinBrowserState extends State<CoinBrowser> {
     super.initState();
     _search = TextEditingController(text: widget.query.q ?? '');
     _query = ValueNotifier(widget.query);
+    _registry = SearchShortcuts.maybeOf(context)?..register(_searchFocus);
   }
 
   @override
@@ -169,6 +176,8 @@ class _CoinBrowserState extends State<CoinBrowser> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _registry?.unregister(_searchFocus);
+    _searchFocus.dispose();
     _search.dispose();
     _scroll.dispose();
     _query.dispose();
@@ -227,6 +236,7 @@ class _CoinBrowserState extends State<CoinBrowser> {
     final wide = widthClass.isAtLeast(WindowWidthClass.expanded);
 
     final results = _Results(
+      key: _resultsKey,
       state: this,
       wide: wide,
       padding: EdgeInsets.fromLTRB(wide ? 0 : margin, Spacing.lg, margin, 0),
@@ -269,6 +279,7 @@ class _CoinBrowserState extends State<CoinBrowser> {
 /// Search row, toolbar, chips, grid and paginator of [CoinBrowser].
 class _Results extends StatelessWidget {
   const _Results({
+    super.key,
     required this.state,
     required this.wide,
     required this.padding,
@@ -421,23 +432,29 @@ class _SearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: LayoutTokens.textMaxWidth),
-      child: ListenableBuilder(
-        listenable: state._search,
-        builder: (context, _) => SearchBar(
-          controller: state._search,
-          hintText: 'Search coins',
-          leading: const Icon(Icons.search),
-          trailing: [
-            if (state._search.text.isNotEmpty)
-              IconButton(
-                tooltip: 'Clear search',
-                icon: const Icon(Icons.close),
-                onPressed: state._clearSearch,
-              ),
-          ],
-          onChanged: state._onSearchChanged,
-          onSubmitted: state._emitSearch,
-          textInputAction: TextInputAction.search,
+      child: EscapeClearsSearch(
+        controller: state._search,
+        focusNode: state._searchFocus,
+        onCleared: state._clearSearch,
+        child: ListenableBuilder(
+          listenable: state._search,
+          builder: (context, _) => SearchBar(
+            controller: state._search,
+            focusNode: state._searchFocus,
+            hintText: 'Search coins',
+            leading: const Icon(Icons.search),
+            trailing: [
+              if (state._search.text.isNotEmpty)
+                IconButton(
+                  tooltip: 'Clear search',
+                  icon: const Icon(Icons.close),
+                  onPressed: state._clearSearch,
+                ),
+            ],
+            onChanged: state._onSearchChanged,
+            onSubmitted: state._emitSearch,
+            textInputAction: TextInputAction.search,
+          ),
         ),
       ),
     );

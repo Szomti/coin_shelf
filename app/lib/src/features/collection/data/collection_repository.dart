@@ -6,7 +6,7 @@ import '../../../core/api/api_providers.dart';
 
 /// Reads and changes the signed-in user's collection (`/me/collection*`).
 class CollectionRepository {
-  /// Creates a repository over [api].
+  /// Creates a repository that sends its requests through the given client.
   CollectionRepository(this._api);
 
   final ApiClient _api;

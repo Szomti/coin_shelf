@@ -36,9 +36,9 @@ class ApiException implements Exception {
 /// [ApiException]. A 401 response additionally calls `onUnauthorized`, so the
 /// session can be cleared.
 class ApiClient {
-  /// Creates a client sending requests to [baseUrl] through [client].
+  /// Creates a client sending requests to the base URL through an HTTP client.
   ///
-  /// [tokenProvider] returns the current JWT, or `null` for guests.
+  /// The `tokenProvider` returns the current JWT, or `null` for guests.
   ApiClient({
     required this._client,
     required String baseUrl,

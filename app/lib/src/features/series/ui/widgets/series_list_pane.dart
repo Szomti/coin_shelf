@@ -6,6 +6,7 @@ import 'package:shared/shared.dart';
 
 import '../../../../core/ui/async_states.dart';
 import '../../../../core/ui/layout_tokens.dart';
+import '../../../../core/ui/search_shortcuts.dart';
 import '../series_url_state.dart';
 import '../series_view_model.dart';
 
@@ -40,6 +41,8 @@ class _SeriesListPaneState extends ConsumerState<SeriesListPane> {
   static const _searchDelay = Duration(milliseconds: 300);
 
   late final TextEditingController _search;
+  final FocusNode _searchFocus = FocusNode(debugLabel: 'series search');
+  SearchFocusRegistry? _registry;
   Timer? _debounce;
   String? _lastEmitted;
 
@@ -47,6 +50,7 @@ class _SeriesListPaneState extends ConsumerState<SeriesListPane> {
   void initState() {
     super.initState();
     _search = TextEditingController(text: widget.state.q ?? '');
+    _registry = SearchShortcuts.maybeOf(context)?..register(_searchFocus);
   }
 
   @override
@@ -59,6 +63,8 @@ class _SeriesListPaneState extends ConsumerState<SeriesListPane> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _registry?.unregister(_searchFocus);
+    _searchFocus.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -101,25 +107,31 @@ class _SeriesListPaneState extends ConsumerState<SeriesListPane> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ListenableBuilder(
-          listenable: _search,
-          builder: (context, _) => SearchBar(
-            controller: _search,
-            hintText: 'Search series',
-            leading: const Icon(Icons.search),
-            trailing: [
-              if (_search.text.isNotEmpty)
-                IconButton(
-                  tooltip: 'Clear search',
-                  icon: const Icon(Icons.close),
-                  onPressed: () {
-                    _search.clear();
-                    _emitSearch('');
-                  },
-                ),
-            ],
-            onChanged: _onSearchChanged,
-            onSubmitted: _emitSearch,
+        EscapeClearsSearch(
+          controller: _search,
+          focusNode: _searchFocus,
+          onCleared: () => _emitSearch(''),
+          child: ListenableBuilder(
+            listenable: _search,
+            builder: (context, _) => SearchBar(
+              controller: _search,
+              focusNode: _searchFocus,
+              hintText: 'Search series',
+              leading: const Icon(Icons.search),
+              trailing: [
+                if (_search.text.isNotEmpty)
+                  IconButton(
+                    tooltip: 'Clear search',
+                    icon: const Icon(Icons.close),
+                    onPressed: () {
+                      _search.clear();
+                      _emitSearch('');
+                    },
+                  ),
+              ],
+              onChanged: _onSearchChanged,
+              onSubmitted: _emitSearch,
+            ),
           ),
         ),
         const SizedBox(height: Spacing.md),

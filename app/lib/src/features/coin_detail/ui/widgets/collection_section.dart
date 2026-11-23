@@ -70,24 +70,31 @@ class CollectionSection extends ConsumerWidget {
       children: [
         Text(summary.toString(), style: theme.textTheme.titleSmall),
         for (final item in items)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(_title(item)),
-            subtitle: item.notes == null ? null : Text(item.notes!),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: 'Edit entry',
-                  icon: const Icon(Icons.edit_outlined),
-                  onPressed: () => _edit(context, ref, item),
-                ),
-                IconButton(
-                  tooltip: 'Delete entry',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () => _delete(context, ref, item),
-                ),
-              ],
+          // Right click (or a two-finger tap on a trackpad) opens the same
+          // actions as the two buttons.
+          GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onSecondaryTapUp: (details) =>
+                _showMenu(context, ref, item, details.globalPosition),
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(_title(item)),
+              subtitle: item.notes == null ? null : Text(item.notes!),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Edit entry',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () => _edit(context, ref, item),
+                  ),
+                  IconButton(
+                    tooltip: 'Delete entry',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () => _delete(context, ref, item),
+                  ),
+                ],
+              ),
             ),
           ),
         const SizedBox(height: Spacing.sm),
@@ -98,6 +105,34 @@ class CollectionSection extends ConsumerWidget {
         ),
       ],
     );
+  }
+
+  Future<void> _showMenu(
+    BuildContext context,
+    WidgetRef ref,
+    CollectionItem item,
+    Offset position,
+  ) async {
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final choice = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(
+        position & Size.zero,
+        Offset.zero & overlay.size,
+      ),
+      items: const [
+        PopupMenuItem(value: 'edit', child: Text('Edit')),
+        PopupMenuItem(value: 'delete', child: Text('Delete')),
+      ],
+    );
+    if (!context.mounted) return;
+    switch (choice) {
+      case 'edit':
+        await _edit(context, ref, item);
+      case 'delete':
+        await _delete(context, ref, item);
+    }
   }
 
   static String _title(CollectionItem item) {

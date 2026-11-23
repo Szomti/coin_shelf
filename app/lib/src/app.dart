@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/router.dart';
 import 'core/theme.dart';
+import 'core/ui/search_shortcuts.dart';
 
 /// Root widget: wires the router and the light and dark themes.
 class App extends ConsumerWidget {
@@ -17,6 +18,8 @@ class App extends ConsumerWidget {
       darkTheme: buildTheme(Brightness.dark),
       themeMode: ThemeMode.system,
       routerConfig: ref.watch(routerProvider),
+      // `/` and Ctrl+K focus the search box of the current screen.
+      builder: (context, child) => SearchShortcuts(child: child!),
     );
   }
 }

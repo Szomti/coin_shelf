@@ -9,7 +9,7 @@ import '../../../core/api/api_providers.dart';
 /// With a signed-in session the API adds the user's `ownedQuantity` and
 /// `myItems`, because [ApiClient] sends the token.
 class CatalogRepository {
-  /// Creates a repository over [api].
+  /// Creates a repository that sends its requests through the given client.
   CatalogRepository(this._api);
 
   final ApiClient _api;
