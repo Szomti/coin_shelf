@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:coin_shelf/src/core/ui/coin_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -122,6 +123,59 @@ void main() {
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
       expect(find.text('Nordic gold'), findsOneWidget);
+    });
+
+    testWidgets('the coin texts can be selected and copied', (tester) async {
+      final copied = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final api = catalogApi([], detail: (id) => detailJson(id));
+      final app = await pumpApp(tester, api);
+      app.go('/coins/7');
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectionArea), findsOneWidget);
+
+      final region = tester.state<SelectableRegionState>(
+        find.byType(SelectableRegion),
+      );
+      region.selectAll();
+      await tester.pump();
+      // copySelection is the only direct way to read the selection in a test.
+      // ignore: deprecated_member_use
+      region.copySelection(SelectionChangedCause.keyboard);
+      await tester.pump();
+
+      expect(copied, isNotEmpty);
+      expect(copied.last, contains('An eagle.'));
+      expect(copied.last, contains('Nordic gold'));
+      expect(copied.last, contains('A king.'));
+    });
+
+    testWidgets('selecting text does not break the links and buttons', (
+      tester,
+    ) async {
+      final api = catalogApi([], detail: (id) => detailJson(id));
+      final app = await pumpApp(tester, api);
+      app.go('/coins/7');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Polish Kings'));
+      await tester.pumpAndSettle();
+
+      expect(app.location, '/?series=Polish+Kings');
     });
 
     testWidgets('guest sees an invitation to sign in', (tester) async {

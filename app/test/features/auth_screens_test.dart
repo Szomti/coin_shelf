@@ -377,6 +377,14 @@ void main() {
       expect(api.to('/auth/me').single.headers['Authorization'], 'Bearer t');
     });
 
+    testWidgets('name and email can be selected', (tester) async {
+      await pumpApp(tester, meApi(), signedIn: true);
+      await tester.tap(find.text('Account'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SelectionArea), findsOneWidget);
+    });
+
     testWidgets('Sign out clears the session and returns to the catalog', (
       tester,
     ) async {

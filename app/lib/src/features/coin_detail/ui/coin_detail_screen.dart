@@ -47,8 +47,9 @@ class CoinDetailScreen extends ConsumerWidget {
       body: switch (detail) {
         null => const EmptyView(message: 'Coin not found'),
         // Also while reloading after a change, so the page does not flash.
-        final loaded when loaded.value != null => _DetailBody(
-          detail: loaded.value!,
+        // SelectionArea lets the user select and copy the coin's texts.
+        final loaded when loaded.value != null => SelectionArea(
+          child: _DetailBody(detail: loaded.value!),
         ),
         AsyncError(:final error) when _isNotFound(error) => const EmptyView(
           message: 'Coin not found',

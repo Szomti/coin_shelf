@@ -19,45 +19,47 @@ class AccountScreen extends ConsumerWidget {
     if (user == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
 
-    return Align(
-      alignment: Alignment.topCenter,
-      child: SingleChildScrollView(
-        padding: EdgeInsets.all(context.windowMargin),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: LayoutTokens.formMaxWidth,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Account', style: theme.textTheme.headlineSmall),
-              const SizedBox(height: Spacing.lg),
-              Card.outlined(
-                margin: EdgeInsets.zero,
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.person_outline),
-                      title: Text(user.displayName),
-                      subtitle: const Text('Name'),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.mail_outline),
-                      title: Text(user.email),
-                      subtitle: const Text('Email'),
-                    ),
-                  ],
+    return SelectionArea(
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(context.windowMargin),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: LayoutTokens.formMaxWidth,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Account', style: theme.textTheme.headlineSmall),
+                const SizedBox(height: Spacing.lg),
+                Card.outlined(
+                  margin: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.person_outline),
+                        title: Text(user.displayName),
+                        subtitle: const Text('Name'),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.mail_outline),
+                        title: Text(user.email),
+                        subtitle: const Text('Email'),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: Spacing.xl),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: FilledButton.tonal(
-                  onPressed: () => _signOut(context, ref),
-                  child: const Text('Sign out'),
+                const SizedBox(height: Spacing.xl),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FilledButton.tonal(
+                    onPressed: () => _signOut(context, ref),
+                    child: const Text('Sign out'),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
