@@ -1,10 +1,77 @@
+import 'dart:async';
+
 import 'package:coin_shelf/src/core/ui/coin_card.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_harness.dart';
 
 void main() {
+  group('Loading feedback', () {
+    testWidgets('keeps the results on screen while the next query loads', (
+      tester,
+    ) async {
+      final pending = Completer<http.Response>();
+      final api = FakeApi((request) async {
+        final path = request.url.path;
+        if (path == '/coins/filters') return jsonResponse(filtersJson());
+        if (path == '/coins') {
+          if (request.url.queryParameters['q'] == null) {
+            return jsonResponse(pageJson([catalogCoin(1, title: 'Alpha')]));
+          }
+          return pending.future;
+        }
+        return jsonResponse({'message': 'Not found'}, 404);
+      });
+      final app = await pumpApp(tester, api);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+
+      app.go('/?q=beta');
+      await tester.pump();
+      await tester.pump();
+      // The old card and count stay; a progress bar says more is coming.
+      expect(find.text('Alpha'), findsOneWidget);
+      expect(find.text('1 coin'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+      pending.complete(jsonResponse(pageJson([catalogCoin(2, title: 'Beta')])));
+      await tester.pumpAndSettle();
+      expect(find.text('Alpha'), findsNothing);
+      expect(find.text('Beta'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+    });
+
+    testWidgets('filters that fail to load can be retried from the sheet', (
+      tester,
+    ) async {
+      var fail = true;
+      final api = FakeApi((request) async {
+        final path = request.url.path;
+        if (path == '/coins/filters') {
+          return fail
+              ? jsonResponse({'message': 'Server down'}, 500)
+              : jsonResponse(filtersJson());
+        }
+        if (path == '/coins') return jsonResponse(pageJson([catalogCoin(1)]));
+        return jsonResponse({'message': 'Not found'}, 404);
+      });
+      await pumpApp(tester, api, width: 400);
+
+      final button = find.widgetWithText(FilledButton, 'Filters');
+      expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('Retry'), findsOneWidget);
+
+      fail = false;
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      // The open sheet follows the reload and now shows the filters.
+      expect(find.widgetWithText(FilterChip, 'Collector'), findsOneWidget);
+    });
+  });
+
   group('Catalog', () {
     testWidgets('shows a card per coin and the result count', (tester) async {
       final api = catalogApi([
@@ -125,7 +192,14 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, 'To'), '2005');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
-      expect(find.text('"From" must not be after "To"'), findsOneWidget);
+      // The message is the error of the "To" field, not a loose text.
+      expect(
+        find.descendant(
+          of: find.widgetWithText(TextField, 'To'),
+          matching: find.text('"From" must not be after "To"'),
+        ),
+        findsOneWidget,
+      );
       expect(app.location, '/?minYear=2010');
 
       await tester.enterText(find.widgetWithText(TextField, 'To'), '2015');

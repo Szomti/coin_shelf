@@ -30,6 +30,12 @@ class CoinDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final id = coinId;
     final detail = id == null ? null : ref.watch(coinDetailProvider(id));
+    final notFound = EmptyView(
+      message: 'Coin not found',
+      icon: Icons.help_outline,
+      actionLabel: 'Back to catalog',
+      onAction: () => context.go('/'),
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -45,15 +51,13 @@ class CoinDetailScreen extends ConsumerWidget {
         ),
       ),
       body: switch (detail) {
-        null => const EmptyView(message: 'Coin not found'),
+        null => notFound,
         // Also while reloading after a change, so the page does not flash.
         // SelectionArea lets the user select and copy the coin's texts.
         final loaded when loaded.value != null => SelectionArea(
           child: _DetailBody(detail: loaded.value!),
         ),
-        AsyncError(:final error) when _isNotFound(error) => const EmptyView(
-          message: 'Coin not found',
-        ),
+        AsyncError(:final error) when _isNotFound(error) => notFound,
         AsyncError(:final error) => ErrorView(
           error: error,
           onRetry: () => ref.invalidate(coinDetailProvider(id!)),
@@ -236,6 +240,12 @@ class _Info extends ConsumerWidget {
       child: Text(text, style: theme.textTheme.titleMedium),
     );
 
+    // Running text stays at about 60 characters per line.
+    Widget paragraph(String text) => ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: LayoutTokens.readingMaxWidth),
+      child: Text(text, style: theme.textTheme.bodyLarge),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -263,16 +273,17 @@ class _Info extends ConsumerWidget {
           _Fact('Diameter', '${formatNumber(coin.diameterMm!)} mm'),
         if (coin.thicknessMm != null)
           _Fact('Thickness', '${formatNumber(coin.thicknessMm!)} mm'),
+        // The main action comes before the long descriptions.
+        heading('In my collection'),
+        CollectionSection(detail: detail),
         if (coin.obverseDescription != null) ...[
           heading('Obverse'),
-          Text(coin.obverseDescription!),
+          paragraph(coin.obverseDescription!),
         ],
         if (coin.reverseDescription != null) ...[
           heading('Reverse'),
-          Text(coin.reverseDescription!),
+          paragraph(coin.reverseDescription!),
         ],
-        heading('In my collection'),
-        CollectionSection(detail: detail),
       ],
     );
   }

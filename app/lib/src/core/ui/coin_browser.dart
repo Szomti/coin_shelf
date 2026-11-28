@@ -143,6 +143,7 @@ class _CoinBrowserState extends State<CoinBrowser> {
   // between the one-pane and the two-pane layout.
   final GlobalKey _resultsKey = GlobalKey();
   late final ValueNotifier<CoinQuery> _query;
+  late final ValueNotifier<AsyncValue<CatalogFilters>> _filters;
   SearchFocusRegistry? _registry;
   Timer? _debounce;
   String? _lastEmittedSearch;
@@ -152,15 +153,21 @@ class _CoinBrowserState extends State<CoinBrowser> {
     super.initState();
     _search = TextEditingController(text: widget.query.q ?? '');
     _query = ValueNotifier(widget.query);
+    _filters = ValueNotifier(widget.filters);
     _registry = SearchShortcuts.maybeOf(context)?..register(_searchFocus);
   }
 
   @override
   void didUpdateWidget(CoinBrowser oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.query == widget.query) return;
-    // An open filter sheet listens to this notifier. It lives in another
+    // An open filter sheet listens to these notifiers. It lives in another
     // route, so it must not be marked dirty while this widget is building.
+    if (oldWidget.filters != widget.filters) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _filters.value = widget.filters;
+      });
+    }
+    if (oldWidget.query == widget.query) return;
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (mounted) _query.value = widget.query;
     });
@@ -181,6 +188,7 @@ class _CoinBrowserState extends State<CoinBrowser> {
     _search.dispose();
     _scroll.dispose();
     _query.dispose();
+    _filters.dispose();
     super.dispose();
   }
 
@@ -206,11 +214,12 @@ class _CoinBrowserState extends State<CoinBrowser> {
     _emitSearch('');
   }
 
-  Future<void> _openFilters(CatalogFilters filters) {
+  Future<void> _openFilters() {
     Widget content(BuildContext context) => _FilterSheet(
       queryListenable: _query,
-      filters: filters,
+      filtersListenable: _filters,
       onChanged: widget.onQueryChanged,
+      onRetry: widget.onRetry,
     );
     if (context.widthClass == WindowWidthClass.compact) {
       return showModalBottomSheet<void>(
@@ -235,14 +244,31 @@ class _CoinBrowserState extends State<CoinBrowser> {
     final margin = LayoutTokens.marginFor(widthClass);
     final wide = widthClass.isAtLeast(WindowWidthClass.expanded);
 
-    final results = _Results(
-      key: _resultsKey,
-      state: this,
-      wide: wide,
-      padding: EdgeInsets.fromLTRB(wide ? 0 : margin, Spacing.lg, margin, 0),
+    // Sits above both layouts, so the retained page also survives a resize
+    // between one and two panes.
+    return RetainedAsyncBuilder<Page<CatalogCoin>>(
+      value: widget.page,
+      builder: (context, data, refreshing) {
+        final results = _Results(
+          key: _resultsKey,
+          state: this,
+          wide: wide,
+          data: data,
+          refreshing: refreshing,
+          padding: EdgeInsets.fromLTRB(
+            wide ? 0 : margin,
+            Spacing.lg,
+            margin,
+            0,
+          ),
+        );
+        if (!wide) return results;
+        return _twoPanes(widthClass, margin, results);
+      },
     );
-    if (!wide) return results;
+  }
 
+  Widget _twoPanes(WindowWidthClass widthClass, double margin, Widget results) {
     return Padding(
       padding: EdgeInsets.only(left: margin),
       child: Row(
@@ -282,11 +308,19 @@ class _Results extends StatelessWidget {
     super.key,
     required this.state,
     required this.wide,
+    required this.data,
+    required this.refreshing,
     required this.padding,
   });
 
   final _CoinBrowserState state;
   final bool wide;
+
+  /// Page to show: the current one, or the previous one while loading.
+  final Page<CatalogCoin>? data;
+
+  /// Whether a new page is loading while [data] is still shown.
+  final bool refreshing;
   final EdgeInsets padding;
 
   CoinBrowser get _browser => state.widget;
@@ -320,8 +354,8 @@ class _Results extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: Spacing.sm),
-                _browser.page.maybeWhen(
-                  data: (page) => Padding(
+                if (data case final page?)
+                  Padding(
                     padding: const EdgeInsets.only(bottom: Spacing.xs),
                     child: Text(
                       page.totalItems == 1
@@ -332,8 +366,8 @@ class _Results extends StatelessWidget {
                       ),
                     ),
                   ),
-                  orElse: () => const SizedBox.shrink(),
-                ),
+                RefreshIndicatorBar(refreshing: refreshing),
+                const SizedBox(height: Spacing.sm),
               ],
             ),
           ),
@@ -346,9 +380,10 @@ class _Results extends StatelessWidget {
   List<Widget> _content(BuildContext context) {
     final query = _browser.query;
     final page = _browser.page;
+    final data = this.data;
     final gridPadding = padding.copyWith(top: 0, bottom: Spacing.lg);
 
-    if (page.hasError && !page.hasValue) {
+    if (data == null && page.hasError) {
       return [
         SliverFillRemaining(
           hasScrollBody: false,
@@ -356,7 +391,6 @@ class _Results extends StatelessWidget {
         ),
       ];
     }
-    final data = page.value;
     if (data == null) {
       return [
         SliverPadding(
@@ -482,12 +516,10 @@ class _Toolbar extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         if (!wide)
+          // Always enabled: while the choices load, or when they fail, the
+          // sheet itself says so and offers Retry.
           FilledButton.tonalIcon(
-            onPressed: browser.filters.maybeWhen(
-              data: (filters) =>
-                  () => state._openFilters(filters),
-              orElse: () => null,
-            ),
+            onPressed: state._openFilters,
             icon: const Icon(Icons.filter_list),
             label: Text(count > 0 ? 'Filters ($count)' : 'Filters'),
           ),
@@ -563,26 +595,38 @@ class _FilterChips extends StatelessWidget {
 class _FilterSheet extends StatelessWidget {
   const _FilterSheet({
     required this.queryListenable,
-    required this.filters,
+    required this.filtersListenable,
     required this.onChanged,
+    required this.onRetry,
   });
 
   final ValueListenable<CoinQuery> queryListenable;
-  final CatalogFilters filters;
+  final ValueListenable<AsyncValue<CatalogFilters>> filtersListenable;
   final ValueChanged<CoinQuery> onChanged;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
         Expanded(
-          child: ValueListenableBuilder<CoinQuery>(
-            valueListenable: queryListenable,
-            builder: (context, query, _) => FilterPanel(
-              query: query,
-              filters: filters,
-              onChanged: onChanged,
-            ),
+          child: ValueListenableBuilder<AsyncValue<CatalogFilters>>(
+            valueListenable: filtersListenable,
+            builder: (context, filters, _) => switch (filters) {
+              AsyncValue(:final value?) => ValueListenableBuilder<CoinQuery>(
+                valueListenable: queryListenable,
+                builder: (context, query, _) => FilterPanel(
+                  query: query,
+                  filters: value,
+                  onChanged: onChanged,
+                ),
+              ),
+              AsyncValue(:final error?) => ErrorView(
+                error: error,
+                onRetry: onRetry,
+              ),
+              _ => const LoadingView(),
+            },
           ),
         ),
         Padding(

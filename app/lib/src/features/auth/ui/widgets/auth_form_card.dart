@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/ui/coin_shelf_logo.dart';
 import '../../../../core/ui/layout_tokens.dart';
 
 /// Centered card with a title for the sign-in and registration forms.
@@ -33,6 +34,8 @@ class AuthFormCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const Center(child: CoinShelfLogo(size: 56)),
+                  const SizedBox(height: Spacing.lg),
                   Text(title, style: Theme.of(context).textTheme.headlineSmall),
                   const SizedBox(height: Spacing.lg),
                   child,

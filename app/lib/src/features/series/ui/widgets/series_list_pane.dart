@@ -89,20 +89,23 @@ class _SeriesListPaneState extends ConsumerState<SeriesListPane> {
       seriesListProvider((q: state.q, sort: state.sort, scope: state.scope)),
     );
 
-    return CustomScrollView(
-      // Keeps the scroll position when the user comes back from a series.
-      key: const PageStorageKey('series-list'),
-      slivers: [
-        SliverPadding(
-          padding: widget.padding.copyWith(bottom: 0),
-          sliver: SliverToBoxAdapter(child: _controls(context)),
-        ),
-        ..._content(context, series),
-      ],
+    return RetainedAsyncBuilder<List<SeriesProgress>>(
+      value: series,
+      builder: (context, items, refreshing) => CustomScrollView(
+        // Keeps the scroll position when the user comes back from a series.
+        key: const PageStorageKey('series-list'),
+        slivers: [
+          SliverPadding(
+            padding: widget.padding.copyWith(bottom: 0),
+            sliver: SliverToBoxAdapter(child: _controls(context, refreshing)),
+          ),
+          ..._content(context, series, items),
+        ],
+      ),
     );
   }
 
-  Widget _controls(BuildContext context) {
+  Widget _controls(BuildContext context, bool refreshing) {
     final state = widget.state;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -135,11 +138,12 @@ class _SeriesListPaneState extends ConsumerState<SeriesListPane> {
           ),
         ),
         const SizedBox(height: Spacing.md),
-        // Chips wrap onto a second line when the pane is narrow or the text is
-        // large, which a segmented button cannot do.
+        // Chips and the sort button wrap onto further lines when the pane is
+        // narrow or the text is large, which a segmented button cannot do.
         Wrap(
           spacing: Spacing.sm,
           runSpacing: Spacing.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             ChoiceChip(
               label: const Text('Only series I collect'),
@@ -153,28 +157,29 @@ class _SeriesListPaneState extends ConsumerState<SeriesListPane> {
               onSelected: (_) =>
                   widget.onChanged(state.withScope(SeriesScope.all)),
             ),
+            MenuAnchor(
+              menuChildren: [
+                for (final sort in SeriesSort.values)
+                  MenuItemButton(
+                    leadingIcon: sort == state.sort
+                        ? const Icon(Icons.check)
+                        : const SizedBox(width: 24),
+                    onPressed: () => widget.onChanged(state.withSort(sort)),
+                    child: Text(_sortLabel(sort)),
+                  ),
+              ],
+              builder: (context, controller, _) => OutlinedButton.icon(
+                onPressed: () =>
+                    controller.isOpen ? controller.close() : controller.open(),
+                icon: const Icon(Icons.sort),
+                label: Text(_sortLabel(state.sort)),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: Spacing.sm),
-        MenuAnchor(
-          menuChildren: [
-            for (final sort in SeriesSort.values)
-              MenuItemButton(
-                leadingIcon: sort == state.sort
-                    ? const Icon(Icons.check)
-                    : const SizedBox(width: 24),
-                onPressed: () => widget.onChanged(state.withSort(sort)),
-                child: Text(_sortLabel(sort)),
-              ),
-          ],
-          builder: (context, controller, _) => OutlinedButton.icon(
-            onPressed: () =>
-                controller.isOpen ? controller.close() : controller.open(),
-            icon: const Icon(Icons.sort),
-            label: Text(_sortLabel(state.sort)),
-          ),
-        ),
-        const SizedBox(height: Spacing.md),
+        RefreshIndicatorBar(refreshing: refreshing),
+        const SizedBox(height: Spacing.sm),
       ],
     );
   }
@@ -187,9 +192,9 @@ class _SeriesListPaneState extends ConsumerState<SeriesListPane> {
   List<Widget> _content(
     BuildContext context,
     AsyncValue<List<SeriesProgress>> series,
+    List<SeriesProgress>? items,
   ) {
     final state = widget.state;
-    final items = series.value;
 
     if (series.hasError && items == null) {
       return [
@@ -222,6 +227,7 @@ class _SeriesListPaneState extends ConsumerState<SeriesListPane> {
                 : state.scope == SeriesScope.owned
                 ? "You don't collect any series yet"
                 : 'No series found',
+            icon: searching ? Icons.search_off : Icons.checklist,
             actionLabel: searching
                 ? 'Clear search'
                 : state.scope == SeriesScope.owned

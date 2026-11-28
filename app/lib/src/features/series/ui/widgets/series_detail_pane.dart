@@ -52,98 +52,106 @@ class SeriesDetailPane extends ConsumerWidget {
         .firstOrNull;
     final theme = Theme.of(context);
 
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
-          padding: padding.copyWith(bottom: 0),
-          sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    if (onBack != null)
-                      IconButton(
-                        tooltip: 'Back to series',
-                        icon: const Icon(Icons.arrow_back),
-                        onPressed: onBack,
-                      ),
-                    Expanded(
-                      child: Text(
-                        name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.headlineSmall,
-                      ),
-                    ),
-                    if (progress?.isComplete ?? false)
-                      Padding(
-                        padding: const EdgeInsets.only(left: Spacing.sm),
-                        child: Icon(
-                          Icons.check_circle,
-                          semanticLabel: 'Series complete',
-                          color: theme.colorScheme.primary,
+    // A new key per series: coins of the previous series are never reused,
+    // but switching Missing / Owned / All or pages keeps the grid in place.
+    return RetainedAsyncBuilder<Page<CatalogCoin>>(
+      key: ValueKey(name),
+      value: coins,
+      builder: (context, data, refreshing) => CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: padding.copyWith(bottom: 0),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      if (onBack != null)
+                        IconButton(
+                          tooltip: 'Back to series',
+                          icon: const Icon(Icons.arrow_back),
+                          onPressed: onBack,
+                        ),
+                      Expanded(
+                        child: Text(
+                          name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.headlineSmall,
                         ),
                       ),
-                  ],
-                ),
-                if (progress != null) ...[
-                  const SizedBox(height: Spacing.md),
-                  Semantics(
-                    label:
-                        '$name, ${progress.ownedCoins} of '
-                        '${progress.totalCoins} coins owned',
-                    excludeSemantics: true,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        LinearProgressIndicator(
-                          value: progress.totalCoins == 0
-                              ? 0
-                              : progress.ownedCoins / progress.totalCoins,
-                        ),
-                        const SizedBox(height: Spacing.xs),
-                        Text(
-                          progressLabel(progress),
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                      if (progress?.isComplete ?? false)
+                        Padding(
+                          padding: const EdgeInsets.only(left: Spacing.sm),
+                          child: Icon(
+                            Icons.check_circle,
+                            semanticLabel: 'Series complete',
+                            color: theme.colorScheme.primary,
                           ),
                         ),
+                    ],
+                  ),
+                  if (progress != null) ...[
+                    const SizedBox(height: Spacing.md),
+                    Semantics(
+                      label:
+                          '$name, ${progress.ownedCoins} of '
+                          '${progress.totalCoins} coins owned',
+                      excludeSemantics: true,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          LinearProgressIndicator(
+                            value: progress.totalCoins == 0
+                                ? 0
+                                : progress.ownedCoins / progress.totalCoins,
+                          ),
+                          const SizedBox(height: Spacing.xs),
+                          Text(
+                            progressLabel(progress),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: Spacing.lg),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: SegmentedButton<SeriesCoinStatus>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(
+                          value: SeriesCoinStatus.missing,
+                          label: Text('Missing'),
+                        ),
+                        ButtonSegment(
+                          value: SeriesCoinStatus.owned,
+                          label: Text('Owned'),
+                        ),
+                        ButtonSegment(
+                          value: SeriesCoinStatus.all,
+                          label: Text('All'),
+                        ),
                       ],
+                      selected: {state.status},
+                      onSelectionChanged: (s) =>
+                          onChanged(state.withStatus(s.single)),
                     ),
                   ),
+                  const SizedBox(height: Spacing.sm),
+                  RefreshIndicatorBar(refreshing: refreshing),
+                  const SizedBox(height: Spacing.sm),
                 ],
-                const SizedBox(height: Spacing.lg),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: SegmentedButton<SeriesCoinStatus>(
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(
-                        value: SeriesCoinStatus.missing,
-                        label: Text('Missing'),
-                      ),
-                      ButtonSegment(
-                        value: SeriesCoinStatus.owned,
-                        label: Text('Owned'),
-                      ),
-                      ButtonSegment(
-                        value: SeriesCoinStatus.all,
-                        label: Text('All'),
-                      ),
-                    ],
-                    selected: {state.status},
-                    onSelectionChanged: (s) =>
-                        onChanged(state.withStatus(s.single)),
-                  ),
-                ),
-                const SizedBox(height: Spacing.lg),
-              ],
+              ),
             ),
           ),
-        ),
-        ..._content(context, ref, coins, query),
-      ],
+          ..._content(context, ref, coins, data, query),
+        ],
+      ),
     );
   }
 
@@ -151,9 +159,9 @@ class SeriesDetailPane extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     AsyncValue<Page<CatalogCoin>> coins,
+    Page<CatalogCoin>? data,
     SeriesCoinsQuery query,
   ) {
-    final data = coins.value;
     final gridPadding = padding.copyWith(top: 0, bottom: Spacing.lg);
 
     if (coins.hasError && data == null) {
@@ -163,7 +171,10 @@ class SeriesDetailPane extends ConsumerWidget {
         SliverFillRemaining(
           hasScrollBody: false,
           child: notFound
-              ? const EmptyView(message: 'Series not found')
+              ? const EmptyView(
+                  message: 'Series not found',
+                  icon: Icons.help_outline,
+                )
               : ErrorView(
                   error: error,
                   onRetry: () => ref.invalidate(seriesCoinsProvider(query)),
@@ -186,9 +197,11 @@ class SeriesDetailPane extends ConsumerWidget {
             ),
             SeriesCoinStatus.missing => const EmptyView(
               message: 'You own every coin of this series',
+              icon: Icons.check_circle_outline,
             ),
             SeriesCoinStatus.owned => EmptyView(
               message: "You don't own any coin of this series yet",
+              icon: Icons.collections_bookmark_outlined,
               actionLabel: 'Show missing coins',
               onAction: () =>
                   onChanged(state.withStatus(SeriesCoinStatus.missing)),
@@ -233,25 +246,18 @@ class _SeriesCoinCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final missing = (coin.ownedQuantity ?? 0) == 0;
-    final card = CoinCard(
+    return CoinCard(
       coin: coin,
       onTap: () => context.push('/coins/${coin.id}'),
-    );
-    if (!missing) return card;
-
-    return Stack(
-      children: [
-        Positioned.fill(child: Opacity(opacity: 0.6, child: card)),
-        Positioned(
-          right: Spacing.xs,
-          bottom: Spacing.xs,
-          child: IconButton.filledTonal(
-            tooltip: 'Add ${coin.title} to collection',
-            icon: const Icon(Icons.add),
-            onPressed: () => _add(context),
-          ),
-        ),
-      ],
+      dimmed: missing,
+      detail: missing ? 'Missing' : null,
+      action: missing
+          ? IconButton.filledTonal(
+              tooltip: 'Add ${coin.title} to collection',
+              icon: const Icon(Icons.add),
+              onPressed: () => _add(context),
+            )
+          : null,
     );
   }
 

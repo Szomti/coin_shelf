@@ -161,21 +161,12 @@ class _FilterPanelState extends State<FilterPanel> {
                 controller: _to,
                 label: 'To',
                 hint: filters.maxYear?.toString(),
+                errorText: _yearError,
                 onApply: _applyYears,
               ),
             ),
           ],
         ),
-        if (_yearError != null)
-          Padding(
-            padding: const EdgeInsets.only(top: Spacing.sm),
-            child: Text(
-              _yearError!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.error,
-              ),
-            ),
-          ),
       ],
     );
   }
@@ -223,11 +214,13 @@ class _YearField extends StatelessWidget {
     required this.label,
     required this.onApply,
     this.hint,
+    this.errorText,
   });
 
   final TextEditingController controller;
   final String label;
   final String? hint;
+  final String? errorText;
   final VoidCallback onApply;
 
   @override
@@ -246,6 +239,9 @@ class _YearField extends StatelessWidget {
         decoration: InputDecoration(
           labelText: label,
           hintText: hint,
+          errorText: errorText,
+          // Long messages wrap instead of being cut in the narrow field.
+          errorMaxLines: 3,
           border: const OutlineInputBorder(),
         ),
         onSubmitted: (_) => onApply(),

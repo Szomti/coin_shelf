@@ -172,12 +172,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Delete entry'));
       await tester.pumpAndSettle();
-      expect(find.text('Remove this entry?'), findsOneWidget);
+      expect(find.text('Delete this entry?'), findsOneWidget);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
 
-      expect(find.text('Remove this entry?'), findsNothing);
+      expect(find.text('Delete this entry?'), findsNothing);
       expect(backend.items, hasLength(1));
     });
 
@@ -238,9 +238,9 @@ void main() {
       await rightClick(tester, find.textContaining('×2'));
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
-      expect(find.text('Remove this entry?'), findsOneWidget);
+      expect(find.text('Delete this entry?'), findsOneWidget);
 
-      await tester.tap(find.text('Remove'));
+      await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
       expect(backend.items, isEmpty);
     });

@@ -304,7 +304,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Delete entry'));
       await tester.pumpAndSettle();
-      expect(find.text('Remove this entry?'), findsOneWidget);
+      expect(find.text('Delete this entry?'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
@@ -320,11 +320,11 @@ void main() {
 
       await tester.tap(find.byTooltip('Delete entry'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Remove'));
+      await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
 
       expect(backend.items, isEmpty);
-      expect(find.text('Entry removed'), findsOneWidget);
+      expect(find.text('Entry deleted'), findsOneWidget);
       expect(find.text("You don't own this coin yet"), findsOneWidget);
 
       await tester.tap(find.text('Undo'));
@@ -349,7 +349,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Delete entry'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Remove'));
+      await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
 
       expect(find.text('Not your entry'), findsOneWidget);
@@ -475,7 +475,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Delete entry'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Remove'));
+      await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
@@ -497,23 +497,54 @@ void main() {
       expect(find.byType(CoinCard), findsOneWidget);
     });
 
-    testWidgets('totals fit a phone at 200% text and scroll sideways', (
+    testWidgets('totals form a 2×2 grid on a phone, also at 200% text', (
       tester,
     ) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 2;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final scale in [1.0, 2.0]) {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final backend = FakeBackend(items: [FakeBackend.item(1, 7, 1)]);
+        final app = await pumpApp(
+          tester,
+          backend.api,
+          signedIn: true,
+          width: 360,
+        );
+        app.go('/collection');
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull, reason: 'scale $scale');
+        final coins = tester.getRect(find.text('Coins'));
+        final pieces = tester.getRect(find.text('Pieces'));
+        final spent = tester.getRect(find.text('Spent'));
+        final series = tester.getRect(find.text('Series completed'));
+        expect(pieces.top, coins.top, reason: 'first row');
+        expect(series.top, spent.top, reason: 'second row');
+        expect(spent.top, greaterThan(coins.bottom));
+        // Every tile is fully inside the window, none is cut off.
+        expect(series.right, lessThanOrEqualTo(360));
+      }
+    });
+
+    testWidgets('a guest stays in the tab and is invited to sign in', (
+      tester,
+    ) async {
       final backend = FakeBackend(items: [FakeBackend.item(1, 7, 1)]);
-      final app = await pumpApp(
-        tester,
-        backend.api,
-        signedIn: true,
-        width: 360,
-      );
-      app.go('/collection');
+      final app = await pumpApp(tester, backend.api);
+      app.go('/collection?q=king');
       await tester.pumpAndSettle();
 
-      expect(tester.takeException(), isNull);
-      expect(find.text('Coins'), findsOneWidget);
+      expect(app.location, '/collection?q=king');
+      expect(find.text('Sign in to see your collection'), findsOneWidget);
+      // No request for user data is made without a session.
+      expect(
+        backend.api.requests.where((r) => r.url.path.startsWith('/me')),
+        isEmpty,
+      );
+
+      await tester.tap(find.widgetWithText(TextButton, 'Register'));
+      await tester.pumpAndSettle();
+      expect(app.location, '/register?from=%2Fcollection%3Fq%3Dking');
     });
 
     testWidgets('totals share one row on a wide window', (tester) async {

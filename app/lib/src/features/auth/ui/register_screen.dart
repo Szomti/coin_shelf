@@ -109,6 +109,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 label: 'Password',
                 autofillHint: AutofillHints.newPassword,
                 validator: validatePassword,
+                helperText:
+                    'At least $minPasswordLength characters, '
+                    'with a letter and a digit',
                 forceErrorText: state.fieldErrors['password'],
                 textInputAction: TextInputAction.next,
                 onChanged: (_) => viewModel.clearFieldError('password'),

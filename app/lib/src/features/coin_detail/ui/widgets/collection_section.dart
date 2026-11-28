@@ -182,7 +182,7 @@ class CollectionSection extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Remove this entry?'),
+        title: const Text('Delete this entry?'),
         content: Text(_title(item)),
         actions: [
           TextButton(
@@ -191,7 +191,7 @@ class CollectionSection extends ConsumerWidget {
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Remove'),
+            child: const Text('Delete'),
           ),
         ],
       ),
@@ -206,7 +206,7 @@ class CollectionSection extends ConsumerWidget {
     }
     messenger.showSnackBar(
       SnackBar(
-        content: const Text('Entry removed'),
+        content: const Text('Entry deleted'),
         action: SnackBarAction(
           label: 'Undo',
           onPressed: () async {

@@ -15,7 +15,10 @@ import 'auth/session_controller.dart';
 import 'ui/app_shell.dart';
 
 /// Paths that only signed-in users may open.
-const _protectedPrefixes = ['/collection', '/series', '/account'];
+///
+/// My collection and Series are not here: guests stay in those tabs and see a
+/// sign-in prompt there, so the selected tab does not jump to Sign in.
+const _protectedPrefixes = ['/account'];
 
 /// Provides the app router.
 ///

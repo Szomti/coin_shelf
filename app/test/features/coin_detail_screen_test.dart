@@ -102,6 +102,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Coin not found'), findsOneWidget);
       expect(api.to('/coins/abc'), isEmpty);
+
+      await tester.tap(find.text('Back to catalog'));
+      await tester.pumpAndSettle();
+      expect(app.location, '/');
+    });
+
+    testWidgets('"In my collection" comes before the long descriptions', (
+      tester,
+    ) async {
+      final api = catalogApi([], detail: (id) => detailJson(id));
+      final app = await pumpApp(tester, api, width: 400);
+      app.go('/coins/7');
+      await tester.pumpAndSettle();
+
+      final collection = tester.getTopLeft(find.text('In my collection'));
+      final description = tester.getTopLeft(find.text('An eagle.'));
+      expect(collection.dy, lessThan(description.dy));
     });
 
     testWidgets('server error shows a retryable message', (tester) async {

@@ -1,6 +1,9 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/auth/session_controller.dart';
+import '../../../core/ui/async_states.dart';
 import '../../../core/ui/layout_tokens.dart';
 import 'series_url_state.dart';
 import 'widgets/series_detail_pane.dart';
@@ -14,7 +17,9 @@ import 'widgets/series_list_pane.dart';
 /// series fills the rest (a placeholder until one is chosen). The open series
 /// is part of the URL, so resizing the window never loses it: narrowing keeps
 /// the series visible, widening a lone list adds the placeholder pane.
-class SeriesScreen extends StatelessWidget {
+///
+/// Guests see a sign-in prompt instead, since progress is per user.
+class SeriesScreen extends ConsumerWidget {
   /// Creates the screen for the URL [state].
   const SeriesScreen({super.key, required this.state});
 
@@ -25,7 +30,14 @@ class SeriesScreen extends StatelessWidget {
       context.go(next.location);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(sessionProvider) == null) {
+      return SignInPrompt(
+        message: 'Sign in to track your progress in each series',
+        icon: Icons.checklist,
+        from: state.location,
+      );
+    }
     final widthClass = context.widthClass;
     final margin = LayoutTokens.marginFor(widthClass);
     final hasSelection = state.name != null;

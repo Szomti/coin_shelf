@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:coin_shelf/src/core/auth/session_controller.dart';
+import 'package:coin_shelf/src/core/ui/coin_shelf_logo.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -27,6 +28,20 @@ FakeApi loginOk() => authApi((request) async => jsonResponse(authJson()));
 
 void main() {
   group('Sign in', () {
+    testWidgets('shows the logo on the form card', (tester) async {
+      final app = await pumpApp(tester, loginOk());
+      app.go('/login');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(Card),
+          matching: find.byType(CoinShelfLogo),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('empty form shows messages at the fields and sends nothing', (
       tester,
     ) async {
@@ -77,6 +92,14 @@ void main() {
     testWidgets('returns to the page the guest wanted to open', (tester) async {
       final app = await pumpApp(tester, loginOk());
       app.go('/series');
+      await tester.pumpAndSettle();
+      // The guest stays in the Series tab and is invited to sign in there.
+      expect(app.location, '/series');
+      expect(
+        find.text('Sign in to track your progress in each series'),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
       await tester.pumpAndSettle();
       expect(app.location, '/login?from=%2Fseries');
 
@@ -248,6 +271,17 @@ void main() {
   });
 
   group('Register', () {
+    testWidgets('shows the password rules before any error', (tester) async {
+      final app = await pumpApp(tester, loginOk());
+      app.go('/register');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('At least 8 characters, with a letter and a digit'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('validates every field with the shared rules', (tester) async {
       final api = loginOk();
       final app = await pumpApp(tester, api);

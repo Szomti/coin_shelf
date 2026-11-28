@@ -7,8 +7,8 @@ import '../../../../core/ui/layout_tokens.dart';
 
 /// Totals of the collection as a row of small cards.
 ///
-/// From expanded windows up the cards share one row; on narrower windows the
-/// row scrolls horizontally. While loading it shows empty cards, and it is
+/// From expanded windows up the cards share one row; on narrower windows they
+/// form a two by two grid. While loading it shows empty cards, and it is
 /// hidden when the totals cannot be loaded (the list below reports errors).
 class CollectionStatsHeader extends StatelessWidget {
   /// Creates the header for [stats].
@@ -35,32 +35,28 @@ class CollectionStatsHeader extends StatelessWidget {
       ),
     ];
 
-    if (context.widthClass.isAtLeast(WindowWidthClass.expanded)) {
-      return IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < tiles.length; i++) ...[
-              if (i > 0) const SizedBox(width: Spacing.md),
-              Expanded(child: tiles[i]),
-            ],
+    Widget row(List<Widget> cells) => IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < cells.length; i++) ...[
+            if (i > 0) const SizedBox(width: Spacing.md),
+            Expanded(child: cells[i]),
           ],
-        ),
-      );
-    }
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < tiles.length; i++) ...[
-              if (i > 0) const SizedBox(width: Spacing.md),
-              SizedBox(width: 150, child: tiles[i]),
-            ],
-          ],
-        ),
+        ],
       ),
+    );
+
+    if (context.widthClass.isAtLeast(WindowWidthClass.expanded)) {
+      return row(tiles);
+    }
+    // Two by two, so every total is visible without scrolling sideways.
+    return Column(
+      children: [
+        row(tiles.sublist(0, 2)),
+        const SizedBox(height: Spacing.md),
+        row(tiles.sublist(2)),
+      ],
     );
   }
 }

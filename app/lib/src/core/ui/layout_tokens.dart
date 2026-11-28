@@ -96,8 +96,12 @@ abstract final class LayoutTokens {
   /// Maximum width of a side sheet.
   static const double sideSheetMaxWidth = 400;
 
-  /// Maximum width of continuous text (roughly 40-60 characters per line).
+  /// Maximum width of a column of mixed content (facts, lists, search box).
   static const double textMaxWidth = 640;
+
+  /// Maximum width of running paragraphs in `bodyLarge`, which keeps them at
+  /// about 60 characters per line.
+  static const double readingMaxWidth = 520;
 
   /// Maximum width of auth forms.
   static const double formMaxWidth = 480;

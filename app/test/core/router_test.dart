@@ -9,21 +9,22 @@ void main() {
   group('redirectFor', () {
     test('sends guests from protected paths to login with from', () {
       expect(
-        redirectFor(signedIn: false, location: Uri.parse('/collection')),
-        '/login?from=%2Fcollection',
-      );
-      expect(
-        redirectFor(signedIn: false, location: Uri.parse('/series?x=1')),
-        '/login?from=%2Fseries%3Fx%3D1',
-      );
-      expect(
         redirectFor(signedIn: false, location: Uri.parse('/account')),
-        startsWith('/login'),
+        '/login?from=%2Faccount',
       );
     });
 
     test('lets guests see public paths', () {
-      for (final p in ['/', '/coins/5', '/login', '/register']) {
+      // My collection and Series show their own sign-in prompt to guests.
+      for (final p in [
+        '/',
+        '/coins/5',
+        '/login',
+        '/register',
+        '/collection',
+        '/series?x=1',
+        '/series/detail?name=A',
+      ]) {
         expect(redirectFor(signedIn: false, location: Uri.parse(p)), isNull);
       }
     });

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'coin_shelf_logo.dart';
 import 'layout_tokens.dart';
 
 /// One top-level navigation target.
@@ -81,6 +82,22 @@ class AdaptiveScaffold extends StatelessWidget {
                   : NavigationRailLabelType.all,
               selectedIndex: selectedIndex,
               onDestinationSelected: onSelected,
+              leading: Padding(
+                padding: const EdgeInsets.symmetric(vertical: Spacing.sm),
+                child: extended
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CoinShelfLogo(),
+                          const SizedBox(width: Spacing.md),
+                          Text(
+                            'Coin Shelf',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ],
+                      )
+                    : const CoinShelfLogo(),
+              ),
               destinations: [
                 for (final d in destinations)
                   NavigationRailDestination(

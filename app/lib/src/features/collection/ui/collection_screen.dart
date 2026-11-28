@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide Page;
 import 'package:shared/shared.dart';
 
+import '../../../core/auth/session_controller.dart';
 import '../../../core/ui/async_states.dart';
 import '../../../core/ui/coin_browser.dart';
 import '../../../core/ui/coin_query_url.dart';
@@ -25,6 +26,13 @@ class CollectionScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final query = parseCoinQuery(queryParameters, collection: true);
+    if (ref.watch(sessionProvider) == null) {
+      return SignInPrompt(
+        message: 'Sign in to see your collection',
+        icon: Icons.collections_bookmark_outlined,
+        from: coinQueryLocation('/collection', query),
+      );
+    }
     final entries = ref.watch(collectionPageProvider(query));
     final details = <int, String>{
       for (final e in entries.value?.items ?? const <CollectionEntry>[])
@@ -40,6 +48,7 @@ class CollectionScreen extends ConsumerWidget {
       detailFor: (coin) => details[coin.id],
       emptyView: EmptyView(
         message: 'Your shelf is empty',
+        icon: Icons.collections_bookmark_outlined,
         actionLabel: 'Browse catalog',
         onAction: () => context.go('/'),
       ),

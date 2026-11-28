@@ -11,10 +11,14 @@ class PasswordField extends StatefulWidget {
     required this.autofillHint,
     required this.validator,
     this.forceErrorText,
+    this.helperText,
     this.textInputAction,
     this.onChanged,
     this.onSubmitted,
   });
+
+  /// Supporting text under the field, e.g. the password rules.
+  final String? helperText;
 
   /// Holds the typed text.
   final TextEditingController controller;
@@ -62,6 +66,9 @@ class _PasswordFieldState extends State<PasswordField> {
       inputFormatters: [LengthLimitingTextInputFormatter(128)],
       decoration: InputDecoration(
         labelText: widget.label,
+        helperText: widget.helperText,
+        helperMaxLines: 2,
+        errorMaxLines: 2,
         border: const OutlineInputBorder(),
         suffixIcon: IconButton(
           tooltip: _obscured ? 'Show password' : 'Hide password',

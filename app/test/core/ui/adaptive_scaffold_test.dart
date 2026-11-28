@@ -1,4 +1,5 @@
 import 'package:coin_shelf/src/core/ui/adaptive_scaffold.dart';
+import 'package:coin_shelf/src/core/ui/coin_shelf_logo.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -64,6 +65,27 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
     final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
     expect(rail.extended, isTrue);
+  });
+
+  testWidgets('shows no logo next to the NavigationBar', (tester) async {
+    await pumpAt(tester, 599);
+    expect(find.byType(CoinShelfLogo), findsNothing);
+  });
+
+  testWidgets('shows the logo without a name on a collapsed rail', (
+    tester,
+  ) async {
+    await pumpAt(tester, 700);
+    expect(find.byType(CoinShelfLogo), findsOneWidget);
+    expect(find.text('Coin Shelf'), findsNothing);
+  });
+
+  testWidgets('shows the logo and the name on an extended rail', (
+    tester,
+  ) async {
+    await pumpAt(tester, 1400);
+    expect(find.byType(CoinShelfLogo), findsOneWidget);
+    expect(find.text('Coin Shelf'), findsOneWidget);
   });
 
   for (final width in [400.0, 700.0, 1400.0]) {

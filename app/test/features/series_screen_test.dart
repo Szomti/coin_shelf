@@ -371,6 +371,55 @@ void main() {
     });
   });
 
+  group('Missing coin cards', () {
+    testWidgets('keep full-contrast text and an Add button clear of it', (
+      tester,
+    ) async {
+      await openSeries(
+        tester,
+        seriesBackend(),
+        path: '/series/detail?name=Kings',
+      );
+
+      final card = find.ancestor(
+        of: find.text('King 2'),
+        matching: find.byType(CoinCard),
+      );
+      final label = find.descendant(of: card, matching: find.text('Missing'));
+      expect(label, findsOneWidget);
+      // Only the picture is faded, never the texts.
+      for (final text in [find.text('King 2'), label]) {
+        expect(
+          find.ancestor(of: text, matching: find.byType(Opacity)),
+          findsNothing,
+        );
+      }
+      final add = tester.getRect(
+        find.ancestor(
+          of: find.byTooltip('Add King 2 to collection'),
+          matching: find.byType(IconButton),
+        ),
+      );
+      expect(add.overlaps(tester.getRect(label)), isFalse);
+      // The tap target, not just the visible 40dp circle.
+      expect(add.width, greaterThanOrEqualTo(48));
+    });
+
+    testWidgets('a guest is invited to sign in inside the Series tab', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, seriesBackend().api);
+      app.go('/series/detail?name=Kings');
+      await tester.pumpAndSettle();
+
+      expect(app.location, '/series/detail?name=Kings');
+      expect(
+        find.text('Sign in to track your progress in each series'),
+        findsOneWidget,
+      );
+    });
+  });
+
   group('Adding a missing coin', () {
     testWidgets('Add saves the entry and the series updates in place', (
       tester,
