@@ -25,6 +25,11 @@ class CoinImage extends StatelessWidget {
     final address = url;
     if (address == null) return placeholder;
     return Image.network(
+      // On the web the picture is an <img> platform view whose `src` is set
+      // only when the view is created. Without a key, a reused element (e.g.
+      // the same grid slot on the next page) whose new picture is already
+      // cached would keep showing the old <img>.
+      key: ValueKey(address),
       address,
       fit: BoxFit.contain,
       semanticLabel: semanticLabel,
