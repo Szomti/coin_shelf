@@ -163,6 +163,14 @@ class PostgresCoinRepository implements CoinRepository {
     return rows.isEmpty ? null : _coinFromMap(rows.first.toColumnMap());
   }
 
+  /// Returns every coin of the catalogue, ordered by id (for the seed export).
+  Future<List<Coin>> findAll() async {
+    final rows = await _session.execute(
+      'SELECT $_selectColumns FROM coins ORDER BY id',
+    );
+    return [for (final row in rows) _coinFromMap(row.toColumnMap())];
+  }
+
   static Coin _coinFromMap(Map<String, Object?> m) => Coin(
     id: m['id'] as int,
     numistaId: m['numista_id'] as int?,

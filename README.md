@@ -18,7 +18,7 @@ Infrastruktura: PostgreSQL + pgAdmin uruchamiane przez `docker-compose.yml` (kon
 
 Wymagania: Docker, [FVM](https://fvm.app/) (wersja Fluttera z `.fvmrc`).
 
-1. Skopiuj `.env.example` do `.env` i uzupełnij wartości. Obowiązkowe: `JWT_SECRET` (serwer bez niego nie wystartuje, np. `openssl rand -hex 32`) oraz `NUMISTA_API_KEY` (darmowy klucz z https://en.numista.com/api/, tylko do importu).
+1. Skopiuj `.env.example` do `.env` i uzupełnij wartości. Obowiązkowy jest `JWT_SECRET` (serwer bez niego nie wystartuje, np. `openssl rand -hex 32`). `NUMISTA_API_KEY` (darmowy klucz z https://en.numista.com/api/) jest potrzebny tylko do importu prosto z Numista API – przy wczytaniu katalogu z pliku (krok 3) można go pominąć.
 2. Zainstaluj zależności i uruchom bazę:
 
 ```bash
@@ -26,12 +26,21 @@ fvm flutter pub get
 docker compose up -d
 ```
 
-3. Import katalogu polskich monet z lat 1995–dziś (~1000 typów: obiegowe, okolicznościowe, kolekcjonerskie) z Numista API. Skrypt tworzy tabele przez migracje i robi upsert; odpowiedzi API są cache'owane w `backend/.cache/numista/`, więc ponowne uruchomienie nie zużywa limitu zapytań:
+3. Wczytanie katalogu polskich monet z lat 1995–dziś (~1000 typów: obiegowe, okolicznościowe, kolekcjonerskie). Najprościej z eksportu zapisanego w repozytorium (`backend/db/seed/coins.json`) – **bez konta na Numista i bez klucza API**. Skrypt tworzy tabele przez migracje i robi upsert po `numistaId`, więc można go uruchamiać wielokrotnie:
+
+```bash
+cd backend && fvm dart run bin/import_coins.dart --from-file db/seed/coins.json
+```
+
+Alternatywnie import prosto z Numista API (wymaga `NUMISTA_API_KEY`; odpowiedzi API są cache'owane w `backend/.cache/numista/`, więc ponowne uruchomienie nie zużywa limitu zapytań), a potem odświeżenie pliku eksportu z bazy:
 
 ```bash
 cd backend && fvm dart run bin/import_coins.dart --limit 5   # szybki test
-cd backend && fvm dart run bin/import_coins.dart             # pełny import
+cd backend && fvm dart run bin/import_coins.dart             # pełny import z API
+cd backend && fvm dart run bin/export_coins.dart             # baza → db/seed/coins.json
 ```
+
+Zdjęcia monet nie są w eksporcie – aplikacja wczytuje je bezpośrednio z serwerów Numista (klucz nie jest do tego potrzebny).
 
 4. Serwer API (przy starcie sam wykonuje migracje, domyślnie port 8080, zmienna `PORT`):
 
@@ -42,10 +51,10 @@ cd backend && fvm dart run bin/server.dart
 5. Aplikacja:
 
 ```bash
-cd app && fvm flutter run -d web-server --web-port 5000
+cd app && fvm flutter run -d web-server --web-port 5000 --release
 ```
 
-`web-server` tylko uruchamia serwer deweloperski, bez otwierania przeglądarki – aplikację otwórz sam w dowolnej przeglądarce pod adresem http://localhost:5000.
+`web-server` tylko uruchamia serwer, bez otwierania przeglądarki – aplikację otwórz sam w dowolnej przeglądarce pod adresem http://localhost:5000. Polecamy flagę `--release`: budowanie trwa trochę dłużej, ale strona nie jest obciążona narzędziami deweloperskimi, więc ładuje się od razu i działa płynnie (w trybie debug pierwsze wejście trwa kilka sekund, a interfejs lekko się przycina). Bez `--release` działa hot reload, przydatny przy pracy nad kodem.
 
 ### Testy i analiza
 
@@ -90,7 +99,7 @@ Legenda: ✅ spełnione · 🟡 częściowo · ❌ brak
 
 Kolumna **Gdzie / jak** wskazuje pliki, endpointy lub ekrany, które realizują dany punkt – tak, żeby dało się go szybko zweryfikować.
 
-**Podsumowanie:** 100 / 100 pkt spełnionych (stan na 2026-11-23)
+**Podsumowanie:** 100 / 100 pkt spełnionych (stan na 2026-12-16)
 
 ### Frontend (30 pkt)
 
@@ -130,7 +139,7 @@ Kolumna **Gdzie / jak** wskazuje pliki, endpointy lub ekrany, które realizują 
 |-----|------------------------------------------------------------------|----:|:------:|-------------|
 | D1.1 | Innowacyjność – oryginalne podejście do tematu                  | 5 | ✅ | Postęp kompletowania serii z listą brakujących monet: backend (`GET /me/series`, `/me/series/coins`, sprawdzone na żywej bazie) i ekran Series (`features/series/`): pasek postępu „7 / 12 · 58%”, przełącznik Missing / Owned / All, wyszarzone brakujące monety z przyciskiem Add otwierającym dialog wpisu, odświeżanie postępu po dodaniu; testy `test/features/series_screen_test.dart` |
 | D1.2 | Innowacyjność – nowoczesne technologie lub metody               | 5 | ✅ | Dart na całym stosie: workspace z paczką `shared/` używaną przez Flutter i `shelf`; Flutter 3.50 z `material_ui`, adaptacyjny layout Material 3 (5 breakpointów, szyna rozwijana, list-detail, side sheet), Riverpod 3, `go_router` ze stanem w URL (`usePathUrlStrategy`), skróty `/` i Ctrl+K (`core/ui/search_shortcuts.dart`), JWT + bcrypt, pula połączeń `postgres` 3, cache z `ETag`/304 |
-| D2.1 | Kompletność – realizacja wszystkich zaplanowanych funkcjonalności | 5 | ✅ | Wszystkie pozycje z listy „Zaplanowane funkcjonalności” odhaczone, w tym obsługa klawiatury (Tab, Enter, Esc, `/`, Ctrl+K) i prawego kliknięcia na wpisie kolekcji (`features/coin_detail/ui/widgets/collection_section.dart`). Wszystkie ekrany sprawdzone na żywym backendzie i bazie |
+| D2.1 | Kompletność – realizacja wszystkich zaplanowanych funkcjonalności | 5 | ✅ | Wszystkie pozycje z listy „Zaplanowane funkcjonalności” odhaczone, w tym eksport katalogu do `backend/db/seed/coins.json` (uruchomienie bez klucza Numista), obsługa klawiatury (Tab, Enter, Esc, `/`, Ctrl+K) i prawego kliknięcia na wpisie kolekcji (`features/coin_detail/ui/widgets/collection_section.dart`). Wszystkie ekrany sprawdzone na żywym backendzie i bazie |
 | D2.2 | Kompletność – spójność całego rozwiązania                       | 5 | ✅ | Jeden kontrakt: DTO, `CoinQuery`, walidatory i reguły w `shared/` używane przez backend i frontend (te same komunikaty błędów po obu stronach), kody HTTP mapowane na komunikaty UI (`core/api/api_client.dart`), jednolity wygląd i zachowanie ekranów (`CoinBrowser` dla katalogu i kolekcji, wspólne stany loading / empty / error), README i CLAUDE.md zgodne z kodem, specyfikacja OpenAPI sprawdzana testem względem routera i DTO z `shared/` (`backend/test/openapi_test.dart`) |
 | D3.1 | Jakość kodu – czytelność i przejrzystość                        | 4 | ✅ | Architektura MVVM feature-first (`app/lib/src/features/*/{data,ui}`), Controller → Service → Repository w backendzie, małe pliki (największy ok. 550 linii), nazwy i struktura opisane w CLAUDE.md, `dart analyze` / `flutter analyze` bez uwag, `dart format` |
 | D3.2 | Jakość kodu – komentarze i dokumentacja                         | 3 | ✅ | Komentarze `///` przy całym publicznym API backendu, `shared/` i `app/` – wymusza je lint `public_member_api_docs` (+ `comment_references`) w `analysis_options.yaml` każdej paczki, analiza czysta; dokumentacja API w OpenAPI 3.1 (`backend/openapi.yaml`, Swagger UI pod `GET /docs`, spec pod `GET /openapi.yaml` – `features/docs/docs_controller.dart`) z opisami, schematami, kodami i przykładami, zgodność z kodem sprawdzana testem `backend/test/openapi_test.dart`; README: uruchomienie, endpointy, punktacja; `CLAUDE.md` z architekturą i zasadami |
@@ -142,6 +151,7 @@ Kolumna **Gdzie / jak** wskazuje pliki, endpointy lub ekrany, które realizują 
 Lista funkcjonalności, względem której oceniana jest kompletność (D2.1). Uzupełniać przy planowaniu, odhaczać po realizacji.
 
 - [x] Import katalogu polskich monet z Numista API do bazy (`backend/bin/import_coins.dart`) – z typem monety (`CoinType`: obiegowa / okolicznościowa / kolekcjonerska), serią, miniaturami i autorstwem zdjęć
+- [x] Eksport katalogu z bazy do pliku w repozytorium (`backend/bin/export_coins.dart` → `backend/db/seed/coins.json`) i wczytanie go bez klucza Numista (`import_coins.dart --from-file`); format w `features/coins/coin_seed.dart`, test `backend/test/coin_seed_test.dart`
 - [x] Przeglądanie katalogu z wyszukiwaniem, filtrowaniem, sortowaniem i paginacją (`GET /coins`, `/coins/filters`; ekran Catalog, stan w URL)
 - [x] Szczegóły monety (`GET /coins/{id}`; ekran Coin detail, sekcja „In my collection” na razie tylko do odczytu – edycja w E4)
 - [x] Rejestracja i logowanie (JWT, hasła bcrypt; `POST /auth/register`, `POST /auth/login`, `GET /auth/me`; ekrany Sign in / Register / Account, sesja w `SharedPreferences`, guard w routerze)

@@ -1,17 +1,20 @@
 /// Imports the catalogue of Polish coins (all types issued in the given years)
-/// from the Numista API into the `coins` table.
+/// into the `coins` table, either from the Numista API or from a seed file
+/// written by `export_coins.dart`.
 ///
 /// Usage (from `backend/`):
 ///
 /// ```sh
-/// fvm dart run bin/import_coins.dart            # full import
+/// fvm dart run bin/import_coins.dart --from-file db/seed/coins.json  # no API key
+/// fvm dart run bin/import_coins.dart            # full import from Numista
 /// fvm dart run bin/import_coins.dart --limit 5  # quick test
 /// fvm dart run bin/import_coins.dart --dry-run  # no database, just print
 /// ```
 ///
-/// Requires `NUMISTA_API_KEY` and `POSTGRES_*` in the root `.env`.
-/// API responses are cached in `backend/.cache/numista/`, so re-running the
-/// script is cheap and an interrupted import (quota hit) can be resumed.
+/// Requires `POSTGRES_*` in the root `.env`, and `NUMISTA_API_KEY` unless
+/// `--from-file` is given. API responses are cached in
+/// `backend/.cache/numista/`, so re-running the script is cheap and an
+/// interrupted import (quota hit) can be resumed.
 library;
 
 import 'dart:io';
@@ -20,6 +23,7 @@ import 'package:args/args.dart';
 import 'package:backend/src/features/coins/coin_repository.dart';
 import 'package:backend/src/core/config/env.dart';
 import 'package:backend/src/core/db/database.dart';
+import 'package:backend/src/features/coins/coin_seed.dart';
 import 'package:backend/src/numista/numista_client.dart';
 import 'package:backend/src/numista/numista_mapper.dart';
 import 'package:dotenv/dotenv.dart';
@@ -27,6 +31,12 @@ import 'package:postgres/postgres.dart';
 import 'package:shared/shared.dart';
 
 final _parser = ArgParser()
+  ..addOption(
+    'from-file',
+    help:
+        'Load coins from a seed file (e.g. db/seed/coins.json) instead of '
+        'the Numista API. No API key needed.',
+  )
   ..addOption('from', defaultsTo: '1995', help: 'First year of issue.')
   ..addOption('to', help: 'Last year of issue (defaults to the current year).')
   ..addOption('limit', help: 'Maximum number of coins (for testing).')
@@ -60,6 +70,19 @@ Future<void> main(List<String> arguments) async {
   final dryRun = args.flag('dry-run');
 
   final env = loadEnv();
+  final seedPath = args.option('from-file');
+  if (seedPath != null) {
+    var coins = await _readSeed(seedPath);
+    if (limit != null && coins.length > limit) coins = coins.sublist(0, limit);
+    stdout.writeln('Read ${coins.length} coins from $seedPath');
+    if (dryRun) {
+      stdout.writeln('--dry-run: skipping database write.');
+    } else if (coins.isNotEmpty) {
+      await _save(env, coins);
+    }
+    return;
+  }
+
   final String apiKey;
   try {
     apiKey = requireEnv(env, 'NUMISTA_API_KEY');
@@ -113,6 +136,17 @@ Future<void> main(List<String> arguments) async {
   }
 
   if (stoppedBy != null) exitCode = 2;
+}
+
+/// Reads and parses the seed file at [path].
+Future<List<Coin>> _readSeed(String path) async {
+  final file = File(path);
+  if (!file.existsSync()) _fail('Seed file not found: $path');
+  try {
+    return decodeCoinSeed(await file.readAsString());
+  } on FormatException catch (e) {
+    _fail('Invalid seed file $path: ${e.message}');
+  }
 }
 
 /// Finds the Numista issuer code of the current Republic of Poland.
